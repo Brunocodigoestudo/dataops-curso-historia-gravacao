@@ -127,6 +127,7 @@ Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco)
 **1. Trocar para a branch da Aula 2.** Se você está no Codespace da Aula 1, troque de branch. Se preferir, abra um Codespace novo direto na branch `aula-02-testes`.
 
 ```bash
+# git switch: troca para outra branch. Aqui, a branch da Aula 2
 git switch aula-02-testes
 ```
 
@@ -135,8 +136,11 @@ Resultado esperado: `Switched to a new branch 'aula-02-testes'` (ou `Switched to
 **2. Rodar o pipeline e ver o número da reunião.**
 
 ```bash
+# Roda a ingestão: lê os CSVs da pasta data/ e grava no banco (camada raw)
 python -m src.ingestao
+# dbt run: monta as tabelas do dbt (staging e fct_pedidos)
 dbt run
+# Mostra o faturamento do mês, o número que vai para o relatório
 python scripts/faturamento.py
 ```
 
@@ -147,19 +151,23 @@ Resultado esperado: `1000`, `1000` e `3000` linhas carregadas, `PASS=3` e `Fatur
 **1. Ler a regra do faturamento em Python.** A função recebe uma lista de pedidos e devolve só os que entram no faturamento. Repare que ela só tira os cancelados.
 
 ```bash
+# code: abre o arquivo no editor. Aqui, a regra do faturamento em Python
 code src/transformacoes.py
 ```
 
 **2. Criar a pasta de testes.** O `mkdir` cria a pasta `tests`. O `touch` cria o arquivo vazio `__init__.py`, que avisa o Python que a pasta faz parte do projeto.
 
 ```bash
+# mkdir: cria uma pasta. Aqui, a pasta tests, onde ficam os testes
 mkdir -p tests
+# touch: cria um arquivo vazio. O __init__.py avisa o Python que a pasta faz parte do projeto
 touch tests/__init__.py
 ```
 
 **3. Criar o arquivo de testes.** O comando abre um arquivo novo no editor. Cole o código abaixo, já comentado, e salve com **Ctrl+S**.
 
 ```bash
+# code: cria e abre o arquivo de testes em Python (cole o código e salve com Ctrl+S)
 code tests/test_transformacoes.py
 ```
 
@@ -197,6 +205,7 @@ def test_remove_pedidos_estornados():
 **4. Rodar os testes.** O `pytest` procura os testes da pasta `tests/` e roda um por um. O `-v` mostra o nome de cada teste.
 
 ```bash
+# pytest: roda todos os testes da pasta tests. O -v mostra o nome de cada teste
 pytest -v
 ```
 
@@ -217,6 +226,7 @@ por
 Salve e rode os testes de novo.
 
 ```bash
+# pytest: roda todos os testes da pasta tests. O -v mostra o nome de cada teste
 pytest -v
 ```
 
@@ -227,7 +237,9 @@ Resultado esperado: `3 passed`. A regra foi corrigida, e o teste confirma.
 **1. Rodar a ingestão duas vezes seguidas.** Se o pipeline não fosse idempotente, a segunda vez somaria os pedidos de novo.
 
 ```bash
+# Roda a ingestão: lê os CSVs da pasta data/ e grava no banco (camada raw)
 python -m src.ingestao
+# Roda a ingestão de novo: se nada duplicar, o pipeline é idempotente
 python -m src.ingestao
 ```
 
@@ -238,6 +250,7 @@ Resultado esperado: `raw.pedidos: 3000 linhas` nas duas vezes. Nada duplicou.
 **1. Criar o teste da regra do faturamento no dbt.** Abre um arquivo novo. Cole o código abaixo e salve com **Ctrl+S**. Cada unit test inventa alguns pedidos e confere o que o `fct_pedidos` devolve.
 
 ```bash
+# code: cria e abre o arquivo com o teste da regra no dbt (cole o código e salve)
 code models/marts/_marts.yml
 ```
 
@@ -277,6 +290,7 @@ unit_tests:
 **2. Criar o teste do dado real.** Abre outro arquivo novo. Cole o código abaixo e salve com **Ctrl+S**. Ele confere os pedidos que chegaram: sem repetidos, sem vazios e só com os status que a loja conhece.
 
 ```bash
+# code: cria e abre o arquivo com o teste do dado real (cole o código e salve)
 code models/staging/_staging.yml
 ```
 
@@ -304,6 +318,7 @@ models:
 **3. Rodar modelos e testes juntos.** O `dbt build` roda os modelos e os testes na ordem certa.
 
 ```bash
+# dbt build: monta as tabelas e roda os testes, na ordem certa
 dbt build
 ```
 
@@ -312,6 +327,7 @@ Resultado esperado: `FAIL 1` no unit test `valor_total_ignora_estornados` e `ERR
 **4. Corrigir a regra do faturamento no dbt.** Abra o `fct_pedidos.sql`:
 
 ```bash
+# code: abre a regra do faturamento no dbt
 code models/marts/fct_pedidos.sql
 ```
 
@@ -330,7 +346,9 @@ where status not in ('cancelado', 'estornado')
 Salve e rode de novo:
 
 ```bash
+# dbt build: monta as tabelas e roda os testes, na ordem certa
 dbt build
+# Mostra o faturamento do mês, o número que vai para o relatório
 python scripts/faturamento.py
 ```
 
@@ -359,9 +377,13 @@ Para o aluno: para rodar o CI e mexer nas configurações, você precisa de uma 
 Na Aula 2 você criou os testes e corrigiu a regra no seu Codespace. A branch da Aula 3 já começa com tudo isso pronto. O `git reset --hard` descarta as correções feitas à mão, e o `git clean -fd` apaga os arquivos de teste criados na aula, para a troca de branch funcionar.
 
 ```bash
+# git reset --hard: descarta as mudanças feitas nos arquivos e volta ao que está salvo no Git
 git reset --hard
+# git clean -fd: apaga os arquivos e pastas novos que o Git ainda não conhece
 git clean -fd
+# git switch: troca para outra branch. Aqui, a branch da Aula 3
 git switch aula-03-ci-cd
+# Roda a ingestão: lê os CSVs da pasta data/ e grava no banco (camada raw)
 python -m src.ingestao
 ```
 
@@ -374,15 +396,20 @@ O vídeo 3.1 é só de slides, sem comandos.
 **1. Ler o workflow.** Leia de cima para baixo: `on` (quando roda), `jobs` e `runs-on` (o que roda e em qual máquina), `steps` (a sequência de passos).
 
 ```bash
+# code: abre o workflow do CI, as instruções que o GitHub segue em todo pull request
 code .github/workflows/ci.yml
 ```
 
 **2. Criar uma branch de trabalho e trazer o erro da reunião, de propósito.** O `git switch -c` cria uma branch nova a partir da branch da aula. O `git checkout` traz a regra antiga do faturamento, da Aula 1.
 
 ```bash
+# git switch -c: cria uma branch nova e já entra nela
 git switch -c ci/regra-antiga
+# git checkout ... --: copia um arquivo de outra branch. Aqui, a regra antiga da Aula 1
 git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
+# git commit -am: salva no Git todas as mudanças, com uma mensagem
 git commit -am "test: regra antiga do faturamento de volta"
+# git push: envia a branch para o GitHub. O -u liga a branch local à do GitHub
 git push -u origin ci/regra-antiga
 ```
 
@@ -393,7 +420,9 @@ Resultado esperado: o check `qualidade` fica vermelho. No log, o step **Build e 
 **4. Desfazer.** O `git revert` cria um commit que desfaz o anterior.
 
 ```bash
+# git revert: cria um commit que desfaz o último commit (HEAD)
 git revert HEAD --no-edit
+# git push: envia os commits para o GitHub
 git push
 ```
 
@@ -402,6 +431,7 @@ Resultado esperado: o check volta a ficar verde.
 **5. Fechar o pull request.** No GitHub, clique em **Close pull request**. No Codespace, volte para a branch da aula:
 
 ```bash
+# git switch: troca para outra branch. Aqui, a branch da Aula 3
 git switch aula-03-ci-cd
 ```
 
@@ -416,14 +446,18 @@ git switch aula-03-ci-cd
 **2. Ler os arquivos do deploy.** Um banco por ambiente, o script de deploy e o workflow de CD.
 
 ```bash
+# Abre o profiles.yml: um banco para cada ambiente (dev, ci, staging e production)
 code profiles.yml
+# Abre o script de deploy: carrega os dados e roda o dbt build no ambiente escolhido
 code scripts/deploy.sh
+# Abre o workflow de deploy: testes, staging, aprovação e produção
 code .github/workflows/cd.yml
 ```
 
 **3. Testar o deploy no Codespace.** Roda o deploy simulado no ambiente de staging.
 
 ```bash
+# Roda o deploy no staging. O EXEMPLO_SECRET faz o papel de uma senha
 EXEMPLO_SECRET=teste bash scripts/deploy.sh staging
 ```
 
@@ -446,9 +480,13 @@ Resultado esperado: os três jobs verdes. No log, o secret aparece como `***`.
 **2. Quebrar de propósito e enviar.** Cria uma branch de teste com a regra antiga do faturamento.
 
 ```bash
+# git switch -c: cria uma branch de teste e já entra nela
 git switch -c teste/ci-vermelho
+# git checkout ... --: copia um arquivo de outra branch. Aqui, a regra antiga da Aula 1
 git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
+# git commit -am: salva no Git todas as mudanças, com uma mensagem
 git commit -am "test: merge bloqueado"
+# git push: envia a branch de teste para o GitHub
 git push -u origin teste/ci-vermelho
 ```
 
@@ -457,7 +495,9 @@ git push -u origin teste/ci-vermelho
 **4. Limpar.** Volta para a branch da aula e apaga a branch de teste.
 
 ```bash
+# git switch: troca para outra branch. Aqui, a branch da Aula 3
 git switch aula-03-ci-cd
+# git branch -D: apaga a branch de teste, que não é mais necessária
 git branch -D teste/ci-vermelho
 ```
 
