@@ -122,7 +122,13 @@ Branch desta aula: `aula-01-inicio`.
 
 Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. Nesta aula você trabalha na própria branch `aula-02-testes`. Ela começa do jeito que estava no dia da reunião: a regra do faturamento ainda soma os estornos e não existe nenhum teste. Você cria os testes, eles mostram o erro, você corrige uma linha e os testes confirmam a correção.
 
-#### Antes de começar · entrar na branch e ver o número errado
+#### 2.1 · Fundamentos de testes
+
+O vídeo 2.1 é só de slides, sem comandos.
+
+#### 2.2 · O primeiro teste com pytest · prática 1 de 2
+
+O caminho deste vídeo: **ver o erro da reunião → criar um teste que barra esse erro → o teste fica vermelho → corrigir a regra → o teste fica verde.**
 
 **1. Trocar para a branch da Aula 2.** Se você está no Codespace da Aula 1, troque de branch. Se preferir, abra um Codespace novo direto na branch `aula-02-testes`.
 
@@ -133,7 +139,7 @@ git switch aula-02-testes
 
 Resultado esperado: `Switched to a new branch 'aula-02-testes'` (ou `Switched to branch`). Se aparecer um erro dizendo que arquivos seriam sobrescritos, rode `git reset --hard` e tente de novo.
 
-**2. Rodar o pipeline e ver o número da reunião.** A ingestão roda duas vezes de propósito: se ela duplicasse os pedidos, o faturamento dobraria.
+**2. Ver o erro da reunião.** Rode o pipeline do jeito que ele estava no dia da reunião. A ingestão roda duas vezes de propósito: se ela duplicasse os pedidos, o faturamento dobraria.
 
 ```bash
 # Roda a ingestão: lê os CSVs da pasta data/ e grava no banco DuckDB
@@ -152,13 +158,7 @@ python scripts/faturamento.py
 
 Resultado esperado: `1000`, `1000` e `3000` linhas carregadas **nas duas vezes** (nada duplicou), `PASS=3` e `Faturamento de outubro: R$ 333.739,80 em 2546 pedidos`. É o número errado da reunião: o financeiro fechou `R$ 315.488,80`.
 
-#### 2.1 · Fundamentos de testes
-
-O vídeo 2.1 é só de slides, sem comandos.
-
-#### 2.2 · O primeiro teste com pytest · prática 1 de 2
-
-**1. Ler a regra do faturamento em Python.** A função recebe uma lista de pedidos e devolve só os que entram no faturamento. Repare que ela só tira os cancelados.
+**3. Ler a regra do faturamento em Python.** A função recebe uma lista de pedidos e devolve só os que entram no faturamento. Repare que ela só tira os cancelados: os estornados entram na conta, e é daí que vem a diferença.
 
 ```bash
 # code: abre um arquivo no editor.
@@ -166,7 +166,7 @@ O vídeo 2.1 é só de slides, sem comandos.
 code src/transformacoes.py
 ```
 
-**2. Criar a pasta de testes.** O `mkdir` cria a pasta `tests`. O `touch` cria o arquivo vazio `__init__.py`, que avisa o Python que a pasta faz parte do projeto.
+**4. Criar a pasta de testes.** O `mkdir` cria a pasta `tests`. O `touch` cria o arquivo vazio `__init__.py`, que avisa o Python que a pasta faz parte do projeto.
 
 ```bash
 # mkdir: cria uma pasta. Aqui, a pasta tests, onde ficam os testes.
@@ -178,7 +178,7 @@ mkdir -p tests
 touch tests/__init__.py
 ```
 
-**3. Criar o arquivo de testes.** O comando abre um arquivo novo no editor. Cole o código abaixo, já comentado, e salve com **Ctrl+S**.
+**5. Criar o arquivo de testes.** O comando abre um arquivo novo no editor. Cole o código abaixo, já comentado, e salve com **Ctrl+S**.
 
 ```bash
 # code: como o arquivo ainda não existe, cria e abre ele no editor.
@@ -218,7 +218,7 @@ def test_remove_pedidos_estornados():
     assert calcular_valor_total(pedidos) == []
 ```
 
-**4. Rodar os testes.** O `pytest` procura os testes da pasta `tests/` e roda um por um. O `-v` mostra o nome de cada teste.
+**6. Rodar os testes.** O `pytest` procura os testes da pasta `tests/` e roda um por um. O `-v` mostra o nome de cada teste.
 
 ```bash
 # pytest: procura os arquivos test_*.py da pasta tests e roda cada teste.
@@ -228,7 +228,7 @@ pytest -v
 
 Resultado esperado: `1 failed, 2 passed`. O teste que falhou é o `test_remove_pedidos_estornados`: o teste provou o erro da reunião.
 
-**5. Corrigir a regra.** Em `src/transformacoes.py`, troque a linha
+**7. Corrigir a regra.** Em `src/transformacoes.py`, troque a linha
 
 ```python
         if p["status"] != "cancelado"
