@@ -128,7 +128,7 @@ O vídeo 2.1 é só de slides, sem comandos.
 
 #### 2.2 · O primeiro teste com pytest · prática 1 de 2
 
-O caminho deste vídeo: **ver o erro da reunião → criar um teste que barra esse erro → o teste fica vermelho → corrigir a regra → o teste fica verde.**
+O caminho deste vídeo: **ver o erro da reunião → achar de onde vem a diferença → criar um teste que barra esse erro → o teste fica vermelho → corrigir a regra → o teste fica verde.**
 
 **1. Trocar para a branch da Aula 2.** Se você está no Codespace da Aula 1, troque de branch. Se preferir, abra um Codespace novo direto na branch `aula-02-testes`.
 
@@ -158,7 +158,18 @@ python scripts/faturamento.py
 
 Resultado esperado: `1000`, `1000` e `3000` linhas carregadas **nas duas vezes** (nada duplicou), `PASS=3` e `Faturamento de outubro: R$ 333.739,80 em 2546 pedidos`. É o número errado da reunião: o financeiro fechou `R$ 315.488,80`.
 
-**3. Ler a regra do faturamento em Python.** A função recebe uma lista de pedidos e devolve só os que entram no faturamento. Repare que ela só tira os cancelados: os estornados entram na conta, e é daí que vem a diferença.
+**3. Ver de onde vem a diferença.** Esta consulta soma o valor dos pedidos por status, direto no banco.
+
+```bash
+# consultar.py: roda uma consulta SQL no banco DuckDB e mostra o resultado.
+# A consulta soma quantidade x preço de cada status, na tabela stg_pedidos
+# (os pedidos já padronizados). group by status: uma linha por status
+python scripts/consultar.py "select status, count(*) as pedidos, round(sum(quantidade * preco_unitario), 2) as valor from main.stg_pedidos group by status order by valor desc"
+```
+
+Resultado esperado: `estornado` com `135` pedidos e `18251.0`. É exatamente a diferença da reunião: R$ 333.739,80 − R$ 315.488,80 = R$ 18.251,00. Os estornos estão entrando no faturamento.
+
+**4. Ler a regra do faturamento em Python.** A função recebe uma lista de pedidos e devolve só os que entram no faturamento. Repare que ela só tira os cancelados: os estornados entram na conta, e é daí que vem a diferença.
 
 ```bash
 # code: abre um arquivo no editor.
@@ -166,7 +177,7 @@ Resultado esperado: `1000`, `1000` e `3000` linhas carregadas **nas duas vezes**
 code src/transformacoes.py
 ```
 
-**4. Criar a pasta de testes.** O `mkdir` cria a pasta `tests`. O `touch` cria o arquivo vazio `__init__.py`, que avisa o Python que a pasta faz parte do projeto.
+**5. Criar a pasta de testes.** O `mkdir` cria a pasta `tests`. O `touch` cria o arquivo vazio `__init__.py`, que avisa o Python que a pasta faz parte do projeto.
 
 ```bash
 # mkdir: cria uma pasta. Aqui, a pasta tests, onde ficam os testes.
@@ -178,7 +189,7 @@ mkdir -p tests
 touch tests/__init__.py
 ```
 
-**5. Criar o arquivo de testes.** O comando abre um arquivo novo no editor. Cole o código abaixo, já comentado, e salve com **Ctrl+S**.
+**6. Criar o arquivo de testes.** O comando abre um arquivo novo no editor. Cole o código abaixo, já comentado, e salve com **Ctrl+S**.
 
 ```bash
 # code: como o arquivo ainda não existe, cria e abre ele no editor.
@@ -218,7 +229,7 @@ def test_remove_pedidos_estornados():
     assert calcular_valor_total(pedidos) == []
 ```
 
-**6. Rodar os testes.** O `pytest` procura os testes da pasta `tests/` e roda um por um. O `-v` mostra o nome de cada teste.
+**7. Rodar os testes.** O `pytest` procura os testes da pasta `tests/` e roda um por um. O `-v` mostra o nome de cada teste.
 
 ```bash
 # pytest: procura os arquivos test_*.py da pasta tests e roda cada teste.
@@ -228,7 +239,7 @@ pytest -v
 
 Resultado esperado: `1 failed, 2 passed`. O teste que falhou é o `test_remove_pedidos_estornados`: o teste provou o erro da reunião.
 
-**7. Corrigir a regra.** Em `src/transformacoes.py`, troque a linha
+**8. Corrigir a regra.** Em `src/transformacoes.py`, troque a linha
 
 ```python
         if p["status"] != "cancelado"
