@@ -133,11 +133,14 @@ git switch aula-02-testes
 
 Resultado esperado: `Switched to a new branch 'aula-02-testes'` (ou `Switched to branch`). Se aparecer um erro dizendo que arquivos seriam sobrescritos, rode `git reset --hard` e tente de novo.
 
-**2. Rodar o pipeline e ver o número da reunião.**
+**2. Rodar o pipeline e ver o número da reunião.** A ingestão roda duas vezes de propósito: se ela duplicasse os pedidos, o faturamento dobraria.
 
 ```bash
 # Roda a ingestão: lê os CSVs da pasta data/ e grava no banco DuckDB
 # na camada raw, que guarda o dado bruto, do jeito que chegou
+python -m src.ingestao
+# Roda a ingestão de novo, em duplicidade: se o número de linhas não dobrar,
+# rodar duas vezes não estraga o dado
 python -m src.ingestao
 # dbt run: monta as tabelas do dbt: o staging (dado padronizado)
 # e o fct_pedidos (a tabela do faturamento)
@@ -147,9 +150,13 @@ dbt run
 python scripts/faturamento.py
 ```
 
-Resultado esperado: `1000`, `1000` e `3000` linhas carregadas, `PASS=3` e `Faturamento de outubro: R$ 333.739,80 em 2546 pedidos`. É o número errado da reunião: o financeiro fechou `R$ 315.488,80`.
+Resultado esperado: `1000`, `1000` e `3000` linhas carregadas **nas duas vezes** (nada duplicou), `PASS=3` e `Faturamento de outubro: R$ 333.739,80 em 2546 pedidos`. É o número errado da reunião: o financeiro fechou `R$ 315.488,80`.
 
-#### 2.1 · A pirâmide de testes · prática 1 de 2
+#### 2.1 · Fundamentos de testes
+
+O vídeo 2.1 é só de slides, sem comandos.
+
+#### 2.2 · O primeiro teste com pytest · prática 1 de 2
 
 **1. Ler a regra do faturamento em Python.** A função recebe uma lista de pedidos e devolve só os que entram no faturamento. Repare que ela só tira os cancelados.
 
@@ -242,21 +249,6 @@ pytest -v
 ```
 
 Resultado esperado: `3 passed`. A regra foi corrigida, e o teste confirma.
-
-#### 2.2 · Integração e idempotência · prática-relâmpago
-
-**1. Rodar a ingestão duas vezes seguidas.** Se o pipeline não fosse idempotente, a segunda vez somaria os pedidos de novo.
-
-```bash
-# Roda a ingestão: lê os CSVs da pasta data/ e grava no banco DuckDB
-# na camada raw, que guarda o dado bruto, do jeito que chegou
-python -m src.ingestao
-# Roda a ingestão de novo: se o número de linhas não dobrar,
-# o pipeline é idempotente
-python -m src.ingestao
-```
-
-Resultado esperado: `raw.pedidos: 3000 linhas` nas duas vezes. Nada duplicou.
 
 #### 2.3 · Testando dados com dbt · prática 2 de 2
 
@@ -374,10 +366,6 @@ python scripts/faturamento.py
 ```
 
 Resultado esperado: `PASS=8` e `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos`. O número agora bate com o financeiro.
-
-#### 2.4 · Cobertura de testes
-
-O vídeo 2.4 é só de slides, sem comandos.
 
 Branch desta aula: `aula-02-testes`.
 
