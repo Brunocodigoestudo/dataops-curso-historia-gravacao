@@ -335,7 +335,22 @@ models:
                 values: ['aberto', 'pago', 'cancelado', 'estornado']
 ```
 
-**3. Rodar modelos e testes juntos.** O `dbt build` roda os modelos e os testes na ordem certa.
+**3. Rodar modelos e testes juntos.** O `dbt build` monta as tabelas e roda os testes no mesmo comando, na ordem certa.
+
+| Comando | O que faz |
+|---|---|
+| `dbt run` | Só monta as tabelas (`stg_pedidos` e `fct_pedidos`). Não testa nada. |
+| `dbt test` | Só roda os testes. |
+| `dbt build` | Faz os dois, um passo de cada vez. |
+
+A ordem do `dbt build` neste projeto:
+
+1. Monta o `stg_pedidos`, os pedidos padronizados.
+2. Roda o teste do dado real nele: sem pedido repetido, sem campo vazio e só os status que a loja conhece.
+3. Roda o unit test da regra do faturamento.
+4. Só então monta o `fct_pedidos`, a tabela do faturamento.
+
+Se um teste falha, o dbt não monta a tabela que depende dele e marca essa tabela como `SKIP`. Assim o número errado não chega ao relatório. Pense numa cozinha: o `dbt run` só cozinha, e o `dbt build` prova cada ingrediente antes de ir para a panela.
 
 ```bash
 # dbt build: monta as tabelas e roda os testes, na ordem certa.
