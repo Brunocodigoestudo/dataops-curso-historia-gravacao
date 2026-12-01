@@ -401,7 +401,7 @@ Branch desta aula: `aula-02-testes`.
 
 ### Aula 3 · CI/CD para pipelines de dados
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. Nesta aula você trabalha na própria branch `aula-03-ci-cd`, que já tem o CI e o deploy prontos.
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. Nesta aula você trabalha na própria branch `aula-03-ci-cd`, que já tem o CI e o deploy prontos. São três vídeos: 3.1 só de slides e duas práticas, 3.2 (o CI que barra o erro) e 3.3 (deploy com aprovação).
 
 O faturamento foi corrigido na Aula 2, mas nada impede que alguém traga a regra antiga de volta sem rodar os testes. Nesta aula, o GitHub passa a rodar os testes sozinho e a barrar esse erro antes da produção.
 
@@ -427,9 +427,13 @@ python -m src.ingestao
 
 Resultado esperado: `Switched to a new branch 'aula-03-ci-cd'` e `1000`, `1000` e `3000` linhas carregadas.
 
+#### 3.1 · Integração e entrega contínuas
+
 O vídeo 3.1 é só de slides, sem comandos.
 
-#### 3.2 · Os blocos de um workflow
+#### 3.2 · O CI que barra o erro · prática 1 de 2
+
+O caminho deste vídeo: **trazer o erro da reunião de volta → o CI fica vermelho → o merge ainda está liberado (o problema) → proteger a branch → o merge trava → desfazer o erro → o CI fica verde e o merge libera.**
 
 **1. Ler o workflow.** Leia de cima para baixo: `on` (quando roda), `jobs` e `runs-on` (o que roda e em qual máquina), `steps` (a sequência de passos).
 
@@ -439,7 +443,7 @@ O vídeo 3.1 é só de slides, sem comandos.
 code .github/workflows/ci.yml
 ```
 
-**2. Criar uma branch de trabalho e trazer o erro da reunião, de propósito.** O `git switch -c` cria uma branch nova a partir da branch da aula. O `git checkout` traz a regra antiga do faturamento, da Aula 1.
+**2. Trazer o erro da reunião de volta, de propósito.** O `git switch -c` cria uma branch de trabalho. O `git checkout` traz a regra antiga do faturamento, da Aula 1, que soma os estornos.
 
 ```bash
 # git switch -c: cria uma branch nova e já entra nela.
@@ -456,11 +460,27 @@ git commit -am "test: regra antiga do faturamento de volta"
 git push -u origin ci/regra-antiga
 ```
 
-**3. Abrir o pull request.** No GitHub, clique em **Compare & pull request**. Em **base**, escolha `aula-03-ci-cd` (no fork, escolha também o seu repositório em **base repository**) e clique em **Create pull request**.
+**3. Abrir o pull request e ver o CI vermelho.** No GitHub, clique em **Compare & pull request**. Em **base**, escolha `aula-03-ci-cd` (no fork, escolha também o seu repositório em **base repository**) e clique em **Create pull request**.
 
-Resultado esperado: o check `qualidade` fica vermelho. No log, o step **Build e testes do dbt** mostra o `FAIL` do unit test `valor_total_ignora_estornados`. O erro da reunião foi barrado antes da produção.
+Resultado esperado: o check `qualidade` fica vermelho. No log, o step **Build e testes do dbt** mostra o `FAIL` do unit test `valor_total_ignora_estornados`.
 
-**4. Desfazer.** O `git revert` cria um commit que desfaz o anterior.
+**Repare no problema:** mesmo com o CI vermelho, o botão **Merge pull request** continua liberado. O CI avisa, mas qualquer pessoa ainda consegue juntar o erro na branch principal.
+
+**4. Proteger a branch.** Em **Settings → Branches → Add classic branch protection rule**:
+
+- **Branch name pattern:** `aula-03-ci-cd` (num projeto real, é a `main`).
+- Marque **Require a pull request before merging** e **desmarque Require approvals**.
+- Marque **Require status checks to pass before merging**, procure e escolha `qualidade`.
+- Marque **Do not allow bypassing the above settings**.
+- Clique em **Create**.
+
+> **Gravando sozinho:** deixe **Require approvals** desmarcado. O GitHub não deixa a pessoa que abriu o pull request aprovar o próprio pull request, então, com essa opção marcada, você ficaria travado. Num time, marque e exija pelo menos uma aprovação.
+>
+> **Por que proteger só agora:** o `qualidade` só aparece na lista do passo 4 depois que o CI rodou pelo menos uma vez. O pull request do passo 3 fez o CI rodar.
+
+Volte ao pull request e atualize a página. Resultado esperado: o botão de merge fica travado, com o aviso de que o check `qualidade` precisa passar.
+
+**5. Desfazer o erro e ver o merge liberar.** O `git revert` cria um commit que desfaz o anterior.
 
 ```bash
 # git revert: cria um commit novo que desfaz o último commit (HEAD).
@@ -470,22 +490,31 @@ git revert HEAD --no-edit
 git push
 ```
 
-Resultado esperado: o check volta a ficar verde.
+Resultado esperado: o CI roda de novo, o check fica verde e o botão de merge libera. **Não faça o merge:** clique em **Close pull request**, porque a branch da aula já está correta.
 
-**5. Fechar o pull request.** No GitHub, clique em **Close pull request**. No Codespace, volte para a branch da aula:
+**6. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
 
 ```bash
 # git switch: troca para outra branch. Aqui, a branch da Aula 3
 git switch aula-03-ci-cd
+# git branch -D: apaga a branch de trabalho aqui no Codespace.
+# O -D apaga mesmo sem ela ter entrado na branch principal
+git branch -D ci/regra-antiga
+# git push origin --delete: apaga a mesma branch no GitHub
+git push origin --delete ci/regra-antiga
 ```
 
-#### 3.3 · Environments, secrets e aprovação
+#### 3.3 · Deploy com aprovação · prática 2 de 2
+
+O caminho deste vídeo: **criar os ambientes e o secret → ler os arquivos do deploy → testar no Codespace → rodar o deploy no GitHub → ele para esperando aprovação → aprovar → publica na produção.**
 
 **1. Criar os ambientes e o secret no GitHub.** Em **Settings** do repositório:
 
 - **Environments → New environment:** `staging` → **Configure environment**.
-- **Environments → New environment:** `production` → marque **Required reviewers**, adicione o seu usuário → **Save protection rules**.
+- **Environments → New environment:** `production` → marque **Required reviewers**, adicione o seu usuário e **deixe desmarcado Prevent self-review** → **Save protection rules**.
 - **Secrets and variables → Actions → New repository secret:** nome `EXEMPLO_SECRET`, valor `ensaio123`.
+
+> **Gravando sozinho:** o **Prevent self-review** impede que quem disparou o deploy aprove o próprio deploy. Como você dispara e aprova, deixe essa opção **desmarcada**, senão o deploy fica parado esperando outra pessoa. Num time, marque.
 
 **2. Ler os arquivos do deploy.** Um banco por ambiente, o script de deploy e o workflow de CD.
 
@@ -511,46 +540,31 @@ EXEMPLO_SECRET=teste bash scripts/deploy.sh staging
 
 Resultado esperado: `PASS=12` e `Deploy em staging concluído`.
 
-**4. Rodar o deploy no GitHub e aprovar a produção.** Na aba **Actions**, clique em **Deploy do pipeline → Run workflow**, escolha a branch `aula-03-ci-cd` e clique em **Run workflow**. Espere os testes e o staging ficarem verdes, clique em **Review deployments → production → Approve and deploy**.
+**4. Rodar o deploy no GitHub e aprovar a produção.** Na aba **Actions**, clique em **Deploy do pipeline → Run workflow**, escolha a branch `aula-03-ci-cd` e clique em **Run workflow**. Espere os testes e o staging ficarem verdes. O job da produção fica parado, esperando aprovação. Clique em **Review deployments**, marque **production** e clique em **Approve and deploy**.
 
-Resultado esperado: os três jobs verdes. No log, o secret aparece como `***`.
+Resultado esperado: os três jobs verdes. No log, o secret aparece como `***`, e o GitHub registra quem aprovou.
 
-#### 3.4 · Protegendo a branch
+#### Depois de testar · deixar tudo pronto para gravar de novo
 
-**1. Criar a regra de proteção.** Em **Settings → Branches → Add classic branch protection rule**:
+Se você ensaiou a aula, desfaça tudo para a gravação começar do zero.
 
-- **Branch name pattern:** `aula-03-ci-cd` (num projeto real, é a `main`).
-- Marque **Require a pull request before merging** e desmarque **Require approvals**.
-- Marque **Require status checks to pass before merging** e escolha `qualidade`.
-- Marque **Do not allow bypassing the above settings**.
-- Clique em **Create**.
+**No GitHub:**
 
-**2. Quebrar de propósito e enviar.** Cria uma branch de teste com a regra antiga do faturamento.
+- **Settings → Branches:** apague a regra de proteção da `aula-03-ci-cd` (**Delete**). Enquanto a regra existir, ninguém envia nada direto para essa branch, nem quem administra o repositório.
+- **Settings → Environments:** apague o `staging` e o `production`.
+- **Settings → Secrets and variables → Actions:** apague o `EXEMPLO_SECRET`.
+- **Pull requests:** confira que o pull request do 3.2 está fechado e que a branch `ci/regra-antiga` foi apagada.
 
-```bash
-# git switch -c: cria uma branch nova e já entra nela.
-# teste/ci-vermelho: uma branch só para o teste
-git switch -c teste/ci-vermelho
-# git checkout origem -- arquivo: copia um arquivo de outra branch para cá.
-# Aqui, o fct_pedidos.sql da Aula 1, com a regra antiga do dia da reunião
-git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
-# git commit: salva as mudanças no Git.
-# O -a inclui todos os arquivos alterados e o -m traz a mensagem
-git commit -am "test: merge bloqueado"
-# git push: envia a branch de teste para o GitHub
-git push -u origin teste/ci-vermelho
-```
-
-**3. Ver o merge bloqueado.** No GitHub, abra o pull request com **base** `aula-03-ci-cd`: com o CI vermelho, o botão de merge não libera. Depois clique em **Close pull request**.
-
-**4. Limpar.** Volta para a branch da aula e apaga a branch de teste.
+**No Codespace:**
 
 ```bash
-# git switch: troca para outra branch. Aqui, a branch da Aula 3
+# Descarta as mudanças nos arquivos e apaga os arquivos criados no ensaio
+git reset --hard
+git clean -fd
+# Volta para a branch da aula
 git switch aula-03-ci-cd
-# git branch -D: apaga a branch de teste, que não é mais necessária.
-# O -D apaga mesmo sem ela ter entrado na branch principal
-git branch -D teste/ci-vermelho
+# Apaga a branch de trabalho, se ela ainda existir (se não existir, só avisa)
+git branch -D ci/regra-antiga
 ```
 
 Branch desta aula: `aula-03-ci-cd`.
