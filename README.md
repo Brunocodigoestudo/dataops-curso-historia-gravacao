@@ -403,7 +403,7 @@ Branch desta aula: `aula-02-testes`.
 
 Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-03-ci-cd` já tem os testes da Aula 2 e a regra corrigida, mas **nenhuma automação**: você cria o pipeline na aula. São três vídeos: 3.1 só de slides e duas práticas, 3.2 (o robô que testa sozinho) e 3.3 (o robô que publica sozinho).
 
-Na Aula 2 você criou os testes, mas eles só rodam se alguém lembrar de rodar. Nesta aula, o GitHub passa a rodar tudo sozinho a cada envio de código: testa, publica no staging e publica na produção. Se um teste falhar, nada é publicado. Nenhum botão no caminho.
+Na Aula 2 você criou os testes, mas publicar com segurança ainda exige fazer tudo à mão e na ordem certa: rodar os testes, carregar os dados, rodar o dbt, publicar no staging e depois na produção. É fácil pular um passo, principalmente o teste. Nesta aula, **uma ação só, o `push`, dispara tudo na ordem**: testa, publica no staging e publica na produção. Você continua decidindo quando publicar, mas não consegue mais pular o teste: se um teste falhar, nada é publicado.
 
 Para o aluno: para o GitHub rodar o pipeline, você precisa de uma cópia do repositório na sua conta. Clique em **Fork**, desmarque **Copy the main branch only** (para vir com todas as branches) e, na aba **Actions** da sua cópia, habilite os workflows.
 
@@ -491,7 +491,7 @@ jobs:
         run: dbt build --target ci
 ```
 
-**3. Enviar o código e ver os testes rodarem sozinhos.** Ninguém aperta botão: o `push` é o gatilho.
+**3. Enviar o código e ver os testes rodarem sozinhos.** Uma ação só: o `push` é o gatilho, e o resto acontece na ordem.
 
 ```bash
 # git add: marca a pasta nova para entrar no próximo commit
@@ -521,7 +521,7 @@ git commit -am "test: regra antiga do faturamento de volta"
 git push
 ```
 
-Resultado esperado: na aba **Actions**, o pipeline fica **vermelho**, sozinho. O passo **Montar as tabelas e rodar os testes do dbt** falhou. No log aparece o `FAIL` do unit test `valor_total_ignora_estornados`: o erro da reunião foi pego sem ninguém pedir.
+Resultado esperado: na aba **Actions**, o pipeline fica **vermelho**, sozinho. O passo **Montar as tabelas e rodar os testes do dbt** falhou. No log aparece o `FAIL` do unit test `valor_total_ignora_estornados`: o erro da reunião foi pego antes de chegar em qualquer lugar.
 
 **5. Desfazer o erro.** O `git revert` cria um commit que desfaz o anterior.
 
@@ -570,7 +570,7 @@ Conteúdo completo do `.github/workflows/pipeline.yml`:
 
 ```yaml
 # Pipeline do faturamento: a cada envio de código, testa, publica no staging
-# e publica na produção. Tudo sozinho, sem ninguém apertar botão.
+# e publica na produção. Uma ação só dispara tudo, e nada é publicado sem passar nos testes.
 name: Pipeline do faturamento
 
 # on: o gatilho, o evento que faz o pipeline começar.
@@ -623,7 +623,7 @@ jobs:
         run: bash scripts/deploy.sh staging
 
   # Job 3: publica na produção, o que a diretoria usa.
-  # needs: só começa se o staging passou. Nenhum botão no caminho.
+  # needs: só começa se o staging passou. Não dá para pular o teste.
   producao:
     needs: staging
     runs-on: ubuntu-latest
@@ -650,7 +650,7 @@ git commit -am "cd: publica no staging e na producao sozinho"
 git push
 ```
 
-Resultado esperado: na aba **Actions**, os três jobs aparecem em linha, **testes → staging → producao**, e ficam verdes um depois do outro, em cerca de 2 minutos. No log do job **producao**, aparecem `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e `Deploy em production concluído.`: o número certo chegou na produção sem ninguém apertar botão.
+Resultado esperado: na aba **Actions**, os três jobs aparecem em linha, **testes → staging → producao**, e ficam verdes um depois do outro, em cerca de 2 minutos. No log do job **producao**, aparecem `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e `Deploy em production concluído.`: com um push só, o número certo chegou na produção, e só depois de passar nos testes.
 
 **5. Trazer o erro da reunião de volta.**
 
