@@ -401,11 +401,11 @@ Branch desta aula: `aula-02-testes`.
 
 ### Aula 3 · CI/CD para pipelines de dados
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. Nesta aula você trabalha na própria branch `aula-03-ci-cd`, que já tem o CI e o deploy prontos. São três vídeos: 3.1 só de slides e duas práticas, 3.2 (o CI que barra o erro) e 3.3 (deploy com aprovação).
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-03-ci-cd` já tem os testes da Aula 2 e a regra corrigida, mas **nenhuma automação**: você cria o pipeline na aula. São três vídeos: 3.1 só de slides e duas práticas, 3.2 (o robô que testa sozinho) e 3.3 (o robô que publica sozinho).
 
-O faturamento foi corrigido na Aula 2, mas nada impede que alguém traga a regra antiga de volta sem rodar os testes. Nesta aula, o GitHub passa a rodar os testes sozinho e a barrar esse erro antes da produção.
+Na Aula 2 você criou os testes, mas eles só rodam se alguém lembrar de rodar. Nesta aula, o GitHub passa a rodar tudo sozinho a cada envio de código: testa, publica no staging e publica na produção. Se um teste falhar, nada é publicado. Nenhum botão no caminho.
 
-Para o aluno: para rodar o CI e mexer nas configurações, você precisa de uma cópia do repositório na sua conta. Clique em **Fork**, desmarque **Copy the main branch only** (para vir com todas as branches) e, na aba **Actions** da sua cópia, habilite os workflows.
+Para o aluno: para o GitHub rodar o pipeline, você precisa de uma cópia do repositório na sua conta. Clique em **Fork**, desmarque **Copy the main branch only** (para vir com todas as branches) e, na aba **Actions** da sua cópia, habilite os workflows.
 
 #### Antes de começar · entrar na branch da aula
 
@@ -425,72 +425,243 @@ git switch aula-03-ci-cd
 python -m src.ingestao
 ```
 
-Resultado esperado: `Switched to a new branch 'aula-03-ci-cd'` e `1000`, `1000` e `3000` linhas carregadas.
+Resultado esperado: `Switched to a new branch 'aula-03-ci-cd'` (ou `Switched to branch`) e `1000`, `1000` e `3000` linhas carregadas.
 
 #### 3.1 · Integração e entrega contínuas
 
 O vídeo 3.1 é só de slides, sem comandos.
 
-#### 3.2 · O CI que barra o erro · prática 1 de 2
+#### 3.2 · O robô que testa sozinho · prática 1 de 2
 
-O caminho deste vídeo: **trazer o erro da reunião de volta → o CI fica vermelho → o merge ainda está liberado (o problema) → proteger a branch → o merge trava → desfazer o erro → o CI fica verde e o merge libera.**
+O caminho deste vídeo: **criar o pipeline → enviar o código → os testes rodam sozinhos (verde) → trazer o erro da reunião de volta → vermelho, sozinho → desfazer → verde de novo.**
 
-**1. Ler o workflow.** Leia de cima para baixo: `on` (quando roda), `jobs` e `runs-on` (o que roda e em qual máquina), `steps` (a sequência de passos).
-
-```bash
-# code: abre um arquivo no editor.
-# ci.yml: o workflow do CI, as instruções que o GitHub segue em todo pull request
-code .github/workflows/ci.yml
-```
-
-**2. Trazer o erro da reunião de volta, de propósito.** O `git switch -c` cria uma branch de trabalho. O `git checkout` traz a regra antiga do faturamento, da Aula 1, que soma os estornos.
+**1. Criar uma branch de trabalho.** Você trabalha numa branch só sua, para não mexer na branch da aula.
 
 ```bash
 # git switch -c: cria uma branch nova e já entra nela.
-# ci/regra-antiga: o nome da branch de trabalho
-git switch -c ci/regra-antiga
+# automacao/pipeline: o nome da branch de trabalho
+git switch -c automacao/pipeline
+```
+
+**2. Criar o arquivo do pipeline.** O GitHub procura as automações na pasta `.github/workflows`. O comando `code` abre um arquivo novo no editor: cole o código abaixo, já comentado, e salve com **Ctrl+S**.
+
+```bash
+# mkdir: cria uma pasta. O -p cria também a pasta .github, que ainda não existe.
+# .github/workflows: a pasta onde o GitHub procura as automações
+mkdir -p .github/workflows
+# code: como o arquivo ainda não existe, cria e abre ele no editor.
+# pipeline.yml: o arquivo com as instruções que o GitHub vai seguir sozinho
+code .github/workflows/pipeline.yml
+```
+
+Conteúdo do `.github/workflows/pipeline.yml`:
+
+```yaml
+# Pipeline do faturamento: roda os testes sozinho, toda vez que alguém envia código.
+name: Pipeline do faturamento
+
+# on: o gatilho, o evento que faz o pipeline começar.
+# push: toda vez que alguém envia commits para o GitHub
+on:
+  push:
+
+# jobs: os conjuntos de tarefas. Por enquanto, um só: os testes.
+jobs:
+  testes:
+    runs-on: ubuntu-latest           # a máquina: um Linux novo e vazio a cada execução
+    env:
+      DBT_PROFILES_DIR: .            # usa o profiles.yml da raiz do projeto
+      DUCKDB_PATH: ci.duckdb         # um banco só dos testes, criado do zero
+    # steps: os passos, na ordem em que acontecem.
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip                 # guarda os pacotes para a próxima vez ser mais rápida
+      - name: Instalar as dependências (dbt, pytest...)
+        run: pip install -r requirements.txt
+      - name: Testar a regra em Python (pytest)
+        run: pytest -v
+      - name: Carregar os dados (a máquina começa vazia)
+        run: python -m src.ingestao
+      - name: Montar as tabelas e rodar os testes do dbt
+        run: dbt build --target ci
+```
+
+**3. Enviar o código e ver os testes rodarem sozinhos.** Ninguém aperta botão: o `push` é o gatilho.
+
+```bash
+# git add: marca a pasta nova para entrar no próximo commit
+git add .github
+# git commit: salva as mudanças no Git. O -m traz a mensagem do commit
+git commit -m "ci: testes rodando sozinhos a cada push"
+# git push: envia a branch para o GitHub (origin).
+# O -u liga a branch daqui à do GitHub, para os próximos push
+git push -u origin automacao/pipeline
+```
+
+No GitHub, abra a aba **Actions**. Resultado esperado: o **Pipeline do faturamento** aparece rodando sozinho. Clique nele e no job **testes** para ver cada passo. Em cerca de 1 minuto, fica **verde**.
+
+> **Se o `git push` for recusado com uma mensagem sobre `workflow`:** a sua credencial não tem permissão para enviar arquivos de automação. Crie o arquivo direto no GitHub: na sua branch `automacao/pipeline`, clique em **Add file → Create new file**, digite o nome `.github/workflows/pipeline.yml`, cole o código e clique em **Commit changes**. Depois rode `git pull` no Codespace.
+>
+> **Se nada aparecer na aba Actions:** no fork, as automações começam desligadas. Na aba **Actions**, clique para habilitar os workflows e envie de novo.
+
+**4. Trazer o erro da reunião de volta, de propósito.** O `git checkout` copia a regra antiga do faturamento, da Aula 1, que soma os estornos.
+
+```bash
 # git checkout origem -- arquivo: copia um arquivo de outra branch para cá.
 # Aqui, o fct_pedidos.sql da Aula 1, com a regra antiga do dia da reunião
 git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
-# git commit: salva as mudanças no Git.
-# O -a inclui todos os arquivos alterados e o -m traz a mensagem do commit
+# git commit: salva a mudança. O -a inclui os arquivos alterados
 git commit -am "test: regra antiga do faturamento de volta"
-# git push: envia a branch para o GitHub (origin).
-# O -u liga a branch daqui à do GitHub, para os próximos push
-git push -u origin ci/regra-antiga
+# git push: envia para o GitHub, e o pipeline roda sozinho de novo
+git push
 ```
 
-**3. Abrir o pull request e ver o CI vermelho.** No GitHub, clique em **Compare & pull request**. Em **base**, escolha `aula-03-ci-cd` (no fork, escolha também o seu repositório em **base repository**) e clique em **Create pull request**.
+Resultado esperado: na aba **Actions**, o pipeline fica **vermelho**, sozinho. O passo **Montar as tabelas e rodar os testes do dbt** falhou. No log aparece o `FAIL` do unit test `valor_total_ignora_estornados`: o erro da reunião foi pego sem ninguém pedir.
 
-Resultado esperado: o check `qualidade` fica vermelho. No log, o step **Build e testes do dbt** mostra o `FAIL` do unit test `valor_total_ignora_estornados`.
-
-**Repare no problema:** mesmo com o CI vermelho, o botão **Merge pull request** continua liberado. O CI avisa, mas qualquer pessoa ainda consegue juntar o erro na branch principal.
-
-**4. Proteger a branch.** Em **Settings → Branches → Add classic branch protection rule**:
-
-- **Branch name pattern:** `aula-03-ci-cd` (num projeto real, é a `main`).
-- Marque **Require a pull request before merging** e **desmarque Require approvals**.
-- Marque **Require status checks to pass before merging**, procure e escolha `qualidade`.
-- Marque **Do not allow bypassing the above settings**.
-- Clique em **Create**.
-
-> **Gravando sozinho:** deixe **Require approvals** desmarcado. O GitHub não deixa a pessoa que abriu o pull request aprovar o próprio pull request, então, com essa opção marcada, você ficaria travado. Num time, marque e exija pelo menos uma aprovação.
->
-> **Por que proteger só agora:** o `qualidade` só aparece na lista do passo 4 depois que o CI rodou pelo menos uma vez. O pull request do passo 3 fez o CI rodar.
-
-Volte ao pull request e atualize a página. Resultado esperado: o botão de merge fica travado, com o aviso de que o check `qualidade` precisa passar.
-
-**5. Desfazer o erro e ver o merge liberar.** O `git revert` cria um commit que desfaz o anterior.
+**5. Desfazer o erro.** O `git revert` cria um commit que desfaz o anterior.
 
 ```bash
 # git revert: cria um commit novo que desfaz o último commit (HEAD).
 # O --no-edit usa a mensagem padrão, sem abrir o editor
 git revert HEAD --no-edit
-# git push: envia os commits novos para o GitHub
+# git push: envia a correção, e o pipeline roda sozinho de novo
 git push
 ```
 
-Resultado esperado: o CI roda de novo, o check fica verde e o botão de merge libera. **Não faça o merge:** clique em **Close pull request**, porque a branch da aula já está correta.
+Resultado esperado: o pipeline fica **verde** de novo.
+
+#### 3.3 · O robô que publica sozinho · prática 2 de 2
+
+O caminho deste vídeo: **testar o deploy no Codespace → acrescentar o staging e a produção ao pipeline → enviar → testes, staging e produção rodam sozinhos, um depois do outro → trazer o erro de volta → os testes param a esteira e nada é publicado.**
+
+**1. Ler o deploy.** Cada ambiente tem o seu próprio banco. O `deploy.sh` carrega os dados e monta as tabelas no banco do ambiente escolhido.
+
+```bash
+# profiles.yml: diz ao dbt qual banco usar em cada ambiente
+# (dev, ci, staging e production): um banco separado para cada um
+code profiles.yml
+# deploy.sh: o script de deploy. Carrega os dados, roda o dbt build
+# e mostra o faturamento, no banco do ambiente escolhido
+code scripts/deploy.sh
+```
+
+**2. Testar o deploy no Codespace.** Antes de entregar para o robô, confira que o script funciona.
+
+```bash
+# Roda o deploy no ambiente staging (banco staging.duckdb)
+bash scripts/deploy.sh staging
+```
+
+Resultado esperado: `PASS=12`, `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e `Deploy em staging concluído.`
+
+**3. Acrescentar o staging e a produção ao pipeline.** Abra o `pipeline.yml`, apague tudo (**Ctrl+A** e **Delete**), cole a versão completa abaixo e salve com **Ctrl+S**. Os dois jobs novos ficam no fim do arquivo. O `needs` faz cada um esperar o anterior passar.
+
+```bash
+# code: abre o arquivo do pipeline no editor
+code .github/workflows/pipeline.yml
+```
+
+Conteúdo completo do `.github/workflows/pipeline.yml`:
+
+```yaml
+# Pipeline do faturamento: a cada envio de código, testa, publica no staging
+# e publica na produção. Tudo sozinho, sem ninguém apertar botão.
+name: Pipeline do faturamento
+
+# on: o gatilho, o evento que faz o pipeline começar.
+# push: toda vez que alguém envia commits para o GitHub
+on:
+  push:
+
+# jobs: os conjuntos de tarefas. Três, um depois do outro:
+# testes → staging → producao
+jobs:
+  testes:
+    runs-on: ubuntu-latest           # a máquina: um Linux novo e vazio a cada execução
+    env:
+      DBT_PROFILES_DIR: .            # usa o profiles.yml da raiz do projeto
+      DUCKDB_PATH: ci.duckdb         # um banco só dos testes, criado do zero
+    # steps: os passos, na ordem em que acontecem.
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip                 # guarda os pacotes para a próxima vez ser mais rápida
+      - name: Instalar as dependências (dbt, pytest...)
+        run: pip install -r requirements.txt
+      - name: Testar a regra em Python (pytest)
+        run: pytest -v
+      - name: Carregar os dados (a máquina começa vazia)
+        run: python -m src.ingestao
+      - name: Montar as tabelas e rodar os testes do dbt
+        run: dbt build --target ci
+
+  # Job 2: publica no staging, o ensaio da produção.
+  # needs: só começa se o job testes passou. Teste vermelho = staging nem começa.
+  staging:
+    needs: testes
+    runs-on: ubuntu-latest           # outra máquina nova e vazia: por isso prepara tudo de novo
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar as dependências
+        run: pip install -r requirements.txt
+      - name: Publicar no staging
+        run: bash scripts/deploy.sh staging
+
+  # Job 3: publica na produção, o que a diretoria usa.
+  # needs: só começa se o staging passou. Nenhum botão no caminho.
+  producao:
+    needs: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar as dependências
+        run: pip install -r requirements.txt
+      - name: Publicar na produção
+        run: bash scripts/deploy.sh production
+```
+
+**4. Enviar e ver a esteira rodar sozinha.**
+
+```bash
+# git commit: salva a mudança. O -a inclui os arquivos alterados
+git commit -am "cd: publica no staging e na producao sozinho"
+# git push: envia para o GitHub e dispara o pipeline
+git push
+```
+
+Resultado esperado: na aba **Actions**, os três jobs aparecem em linha, **testes → staging → producao**, e ficam verdes um depois do outro, em cerca de 2 minutos. No log do job **producao**, aparecem `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e `Deploy em production concluído.`: o número certo chegou na produção sem ninguém apertar botão.
+
+**5. Trazer o erro da reunião de volta.**
+
+```bash
+# Copia de novo a regra antiga da Aula 1, salva e envia
+git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
+git commit -am "test: regra antiga de volta, agora com deploy"
+git push
+```
+
+Resultado esperado: o job **testes** fica **vermelho**, e o **staging** e a **producao** nem começam (aparecem como pulados, *skipped*). O número errado não chega na produção.
 
 **6. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
 
@@ -499,63 +670,17 @@ Resultado esperado: o CI roda de novo, o check fica verde e o botão de merge li
 git switch aula-03-ci-cd
 # git branch -D: apaga a branch de trabalho aqui no Codespace.
 # O -D apaga mesmo sem ela ter entrado na branch principal
-git branch -D ci/regra-antiga
+git branch -D automacao/pipeline
 # git push origin --delete: apaga a mesma branch no GitHub
-git push origin --delete ci/regra-antiga
+git push origin --delete automacao/pipeline
 ```
-
-#### 3.3 · Deploy com aprovação · prática 2 de 2
-
-O caminho deste vídeo: **criar os ambientes e o secret → ler os arquivos do deploy → testar no Codespace → rodar o deploy no GitHub → ele para esperando aprovação → aprovar → publica na produção.**
-
-**1. Criar os ambientes e o secret no GitHub.** Em **Settings** do repositório:
-
-- **Environments → New environment:** `staging` → **Configure environment**.
-- **Environments → New environment:** `production` → marque **Required reviewers**, adicione o seu usuário e **deixe desmarcado Prevent self-review** → **Save protection rules**.
-- **Secrets and variables → Actions → New repository secret:** nome `EXEMPLO_SECRET`, valor `ensaio123`.
-
-> **Gravando sozinho:** o **Prevent self-review** impede que quem disparou o deploy aprove o próprio deploy. Como você dispara e aprova, deixe essa opção **desmarcada**, senão o deploy fica parado esperando outra pessoa. Num time, marque.
-
-**2. Ler os arquivos do deploy.** Um banco por ambiente, o script de deploy e o workflow de CD.
-
-```bash
-# profiles.yml: diz ao dbt qual banco usar em cada ambiente
-# (dev, ci, staging e production): um banco separado para cada um
-code profiles.yml
-# deploy.sh: o script de deploy. Carrega os dados e roda o dbt build
-# no banco do ambiente escolhido
-code scripts/deploy.sh
-# cd.yml: o workflow de deploy. Roda os testes, publica no staging,
-# espera a aprovação e publica na produção
-code .github/workflows/cd.yml
-```
-
-**3. Testar o deploy no Codespace.** Roda o deploy simulado no ambiente de staging.
-
-```bash
-# Roda o deploy no ambiente staging. O EXEMPLO_SECRET=teste cria uma variável
-# só para este comando, fazendo o papel de uma senha guardada no GitHub
-EXEMPLO_SECRET=teste bash scripts/deploy.sh staging
-```
-
-Resultado esperado: `PASS=12` e `Deploy em staging concluído`.
-
-**4. Rodar o deploy no GitHub e aprovar a produção.** Na aba **Actions**, clique em **Deploy do pipeline → Run workflow**, escolha a branch `aula-03-ci-cd` e clique em **Run workflow**. Espere os testes e o staging ficarem verdes. O job da produção fica parado, esperando aprovação. Clique em **Review deployments**, marque **production** e clique em **Approve and deploy**.
-
-Resultado esperado: os três jobs verdes. No log, o secret aparece como `***`, e o GitHub registra quem aprovou.
 
 #### Depois de testar · deixar tudo pronto para gravar de novo
 
 Se você ensaiou a aula, desfaça tudo para a gravação começar do zero.
 
-**No GitHub:**
-
-- **Settings → Branches:** apague a regra de proteção da `aula-03-ci-cd` (**Delete**). Enquanto a regra existir, ninguém envia nada direto para essa branch, nem quem administra o repositório.
-- **Settings → Environments:** apague o `staging` e o `production`.
-- **Settings → Secrets and variables → Actions:** apague o `EXEMPLO_SECRET`.
-- **Pull requests:** confira que o pull request do 3.2 está fechado e que a branch `ci/regra-antiga` foi apagada.
-
-**No Codespace:**
+- **No GitHub:** confira em **Branches** que a `automacao/pipeline` foi apagada. Na aba **Actions**, as execuções do ensaio ficam no histórico. Se quiser a aba limpa, abra cada execução, clique em **...** e em **Delete workflow run**.
+- **No Codespace:**
 
 ```bash
 # Descarta as mudanças nos arquivos e apaga os arquivos criados no ensaio
@@ -564,7 +689,7 @@ git clean -fd
 # Volta para a branch da aula
 git switch aula-03-ci-cd
 # Apaga a branch de trabalho, se ela ainda existir (se não existir, só avisa)
-git branch -D ci/regra-antiga
+git branch -D automacao/pipeline
 ```
 
 Branch desta aula: `aula-03-ci-cd`.
