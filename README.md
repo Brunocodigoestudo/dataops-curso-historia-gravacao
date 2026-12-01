@@ -537,29 +537,61 @@ Resultado esperado: o pipeline fica **verde** de novo.
 
 #### 3.3 · O robô que publica sozinho · prática 2 de 2
 
-O caminho deste vídeo: **testar o deploy no Codespace → acrescentar o staging e a produção ao pipeline → enviar → testes, staging e produção rodam sozinhos, um depois do outro → trazer o erro de volta → os testes param a esteira e nada é publicado.**
+O caminho deste vídeo: **ver um banco para cada ambiente → transformar o deploy manual num script, o `deploy.sh` → testar no Codespace → acrescentar o staging e a produção ao pipeline → enviar → testes, staging e produção rodam sozinhos, um depois do outro → trazer o erro de volta → os testes param a esteira e nada é publicado.**
 
-**1. Ler o deploy.** Cada ambiente tem o seu próprio banco. O `deploy.sh` carrega os dados e monta as tabelas no banco do ambiente escolhido.
+**1. Ver um banco para cada ambiente.** O `profiles.yml` já tem um banco separado para cada ambiente: o seu Codespace, os testes, o staging e a produção.
 
 ```bash
 # profiles.yml: diz ao dbt qual banco usar em cada ambiente
 # (dev, ci, staging e production): um banco separado para cada um
 code profiles.yml
-# deploy.sh: o script de deploy. Carrega os dados, roda o dbt build
-# e mostra o faturamento, no banco do ambiente escolhido
+```
+
+**2. Criar o `deploy.sh`.** Até hoje, publicar era feito à mão, comando por comando. O `deploy.sh` vira a receita desse passo a passo, e é ela que o robô vai seguir. O comando abre um arquivo novo no editor: cole o código abaixo, já comentado, e salve com **Ctrl+S**.
+
+```bash
+# code: como o arquivo ainda não existe, cria e abre ele no editor.
+# deploy.sh: o script de deploy, a receita para publicar o faturamento
 code scripts/deploy.sh
 ```
 
-**2. Testar o deploy no Codespace.** Antes de entregar para o robô, confira que o script funciona.
+Conteúdo do `scripts/deploy.sh`:
 
 ```bash
-# Roda o deploy no ambiente staging (banco staging.duckdb)
+#!/usr/bin/env bash
+# deploy.sh: a receita do deploy. Faz, em ordem, o que antes era feito à mão
+# para publicar o faturamento: carregar os dados, montar as tabelas, conferir o número.
+# Uso: bash scripts/deploy.sh staging   ou   bash scripts/deploy.sh production
+
+# Para o script no primeiro erro: se um passo falhar, nada depois dele roda
+set -euo pipefail
+
+# $1 é a palavra escrita depois do nome do script: staging ou production
+AMBIENTE="$1"
+# Usa o profiles.yml da raiz do projeto
+export DBT_PROFILES_DIR=.
+# Um banco para cada ambiente: staging.duckdb ou production.duckdb
+export DUCKDB_PATH="${AMBIENTE}.duckdb"
+
+# 1. Carrega os CSVs no banco do ambiente
+python -m src.ingestao
+# 2. Monta as tabelas e roda os testes do dbt, no banco do ambiente
+dbt build --target "$AMBIENTE"
+# 3. Mostra o faturamento que foi publicado
+python scripts/faturamento.py
+echo "Deploy em $AMBIENTE concluído."
+```
+
+**3. Testar o deploy no Codespace.** Antes de entregar a receita para o robô, confira que ela funciona.
+
+```bash
+# bash: roda o script. staging é o ambiente escolhido (banco staging.duckdb)
 bash scripts/deploy.sh staging
 ```
 
 Resultado esperado: `PASS=12`, `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e `Deploy em staging concluído.`
 
-**3. Acrescentar o staging e a produção ao pipeline.** Abra o `pipeline.yml`, apague tudo (**Ctrl+A** e **Delete**), cole a versão completa abaixo e salve com **Ctrl+S**. Os dois jobs novos ficam no fim do arquivo. O `needs` faz cada um esperar o anterior passar.
+**4. Acrescentar o staging e a produção ao pipeline.** Abra o `pipeline.yml`, apague tudo (**Ctrl+A** e **Delete**), cole a versão completa abaixo e salve com **Ctrl+S**. Os dois jobs novos ficam no fim do arquivo. O `needs` faz cada um esperar o anterior passar.
 
 ```bash
 # code: abre o arquivo do pipeline no editor
@@ -641,10 +673,13 @@ jobs:
         run: bash scripts/deploy.sh production
 ```
 
-**4. Enviar e ver a esteira rodar sozinha.**
+**5. Enviar e ver a esteira rodar sozinha.** O `deploy.sh` é um arquivo novo, então ele precisa do `git add`: o `-a` do commit só pega arquivos que o Git já conhece.
 
 ```bash
-# git commit: salva a mudança. O -a inclui os arquivos alterados
+# git add: marca o arquivo novo, o deploy.sh, para entrar no commit
+git add scripts/deploy.sh
+# git commit: salva as mudanças. O -a inclui o pipeline.yml alterado
+# e o -m traz a mensagem do commit
 git commit -am "cd: publica no staging e na producao sozinho"
 # git push: envia para o GitHub e dispara o pipeline
 git push
@@ -652,7 +687,7 @@ git push
 
 Resultado esperado: na aba **Actions**, os três jobs aparecem em linha, **testes → staging → producao**, e ficam verdes um depois do outro, em cerca de 2 minutos. No log do job **producao**, aparecem `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e `Deploy em production concluído.`: com um push só, o número certo chegou na produção, e só depois de passar nos testes.
 
-**5. Trazer o erro da reunião de volta.**
+**6. Trazer o erro da reunião de volta.**
 
 ```bash
 # Copia de novo a regra antiga da Aula 1, salva e envia
@@ -663,7 +698,7 @@ git push
 
 Resultado esperado: o job **testes** fica **vermelho**, e o **staging** e a **producao** nem começam (aparecem como pulados, *skipped*). O número errado não chega na produção.
 
-**6. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
+**7. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
 
 ```bash
 # git switch: troca para outra branch. Aqui, a branch da Aula 3
