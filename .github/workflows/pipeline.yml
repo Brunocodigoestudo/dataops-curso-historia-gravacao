@@ -1,0 +1,32 @@
+# Pipeline do faturamento: roda os testes sozinho, toda vez que alguém envia código.
+name: Pipeline do faturamento
+
+# on: o gatilho, o evento que faz o pipeline começar.
+# push: toda vez que alguém envia commits para o GitHub
+on:
+  push:
+
+# jobs: os conjuntos de tarefas. Por enquanto, um só: os testes.
+jobs:
+  testes:
+    runs-on: ubuntu-latest           # a máquina: um Linux novo e vazio a cada execução
+    env:
+      DBT_PROFILES_DIR: .            # usa o profiles.yml da raiz do projeto
+      DUCKDB_PATH: ci.duckdb         # um banco só dos testes, criado do zero
+    # steps: os passos, na ordem em que acontecem.
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip                 # guarda os pacotes para a próxima vez ser mais rápida
+      - name: Instalar as dependências (dbt, pytest...)
+        run: pip install -r requirements.txt
+      - name: Testar a regra em Python (pytest)
+        run: pytest -v
+      - name: Carregar os dados (a máquina começa vazia)
+        run: python -m src.ingestao
+      - name: Montar as tabelas e rodar os testes do dbt
+        run: dbt build --target ci
