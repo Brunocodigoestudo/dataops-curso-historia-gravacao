@@ -1043,7 +1043,7 @@ Branch desta aula: `aula-04-padroes`.
 
 ### Aula 5 · Mentoria e liderança técnica
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-05-lideranca` começa com o projeto do fim da Aula 4: o pipeline confere o padrão, testa e publica. São três vídeos: 5.1 só de slides e duas práticas, 5.2 (documentar em par) e 5.3 (o runbook).
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-05-lideranca` começa com o projeto do fim da Aula 4: o pipeline confere o padrão, testa e publica. São três vídeos: 5.1 só de slides e duas práticas, 5.2 (mentoria com pair programming) e 5.3 (organizando o knowledge sharing do time).
 
 Na reunião, só uma pessoa sabia explicar a regra do faturamento. Se ela sai de férias, o time trava. Nesta aula, o conhecimento sai da cabeça de uma pessoa e vai para o projeto: a documentação dos modelos e o passo a passo do incidente.
 
@@ -1067,11 +1067,11 @@ dbt build
 
 Resultado esperado: `1000`, `1000` e `3000` linhas carregadas e `PASS=12`.
 
-#### 5.1 · Liderança técnica
+#### 5.1 · O papel da liderança técnica
 
 O vídeo 5.1 é só de slides, sem comandos.
 
-#### 5.2 · Documentar em par · prática 1 de 2
+#### 5.2 · Mentoria com pair programming · prática 1 de 2
 
 O caminho deste vídeo: **escrever a descrição de cada modelo, em par (uma pessoa dita, a outra digita) → gerar o site da documentação → ver a regra do faturamento escrita e o caminho do dado → enviar.**
 
@@ -1203,7 +1203,7 @@ git push -u origin docs/conhecimento
 
 Resultado esperado: as conferências do pre-commit com `Passed` e, na aba **Actions**, o pipeline verde até a produção.
 
-#### 5.3 · O runbook · prática 2 de 2
+#### 5.3 · Organizando o knowledge sharing do time · prática 2 de 2
 
 O caminho deste vídeo: **escrever o runbook do incidente → seguir o runbook para conferir que ele funciona → enviar.**
 
