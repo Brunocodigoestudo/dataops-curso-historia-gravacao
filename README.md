@@ -786,15 +786,19 @@ Conteúdo do `.pre-commit-config.yaml`:
 # pre-commit: confere e arruma o padrão do código antes de cada commit.
 # Cada repo é uma ferramenta; cada hook é uma verificação.
 repos:
-  # Higiene: espaço sobrando no fim da linha, linha em branco no fim do arquivo,
-  # YAML válido, arquivo grande demais e chave privada esquecida no código
+  # Higiene: conferências básicas que valem para qualquer arquivo do projeto
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # Apaga os espaços sobrando no fim das linhas (invisíveis, mas sujam o histórico)
       - id: trailing-whitespace
+      # Garante que todo arquivo termina com uma linha em branco, como pede o padrão
       - id: end-of-file-fixer
+      # Confere se os arquivos .yml estão bem escritos (um recuo errado quebra o pipeline)
       - id: check-yaml
+      # Barra arquivos grandes demais, como um CSV pesado commitado sem querer
       - id: check-added-large-files
+      # Barra chave privada (senha de acesso) esquecida no código
       - id: detect-private-key
 
   # ruff: o padrão do Python. O ruff-check procura erros e arruma o que der (--fix);
