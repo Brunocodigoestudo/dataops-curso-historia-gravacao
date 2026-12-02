@@ -735,88 +735,301 @@ Branch desta aula: `aula-03-ci-cd`.
 
 ### Aula 4 · Padrões técnicos e code review
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado.
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-04-padroes` começa com o projeto do fim da Aula 3: o `pipeline.yml` (testes → staging → produção) e o `deploy.sh` prontos. São três vídeos: 4.1 só de slides e duas práticas, 4.2 (a máquina arruma o padrão antes do commit) e 4.3 (o pipeline confere o padrão).
 
-Na reunião, ninguém soube explicar a regra do faturamento: ela só existia no código. Nesta aula, o time combina padrões, revisa o código em todo pull request e escreve as decisões em ADRs.
+O pipeline já garante que a regra e o dado estão certos. Mas cada pessoa do time escreve o código de um jeito: espaço, vírgula, maiúscula, quebra de linha. Na revisão, o time perde tempo discutindo formato, e não a regra. Nesta aula, a máquina cuida do padrão do código, e quem revisa olha só o que importa.
 
-#### 4.1 · Padrões técnicos do time
-
-**1. Criar a branch e ver o histórico.** O `git log --oneline` mostra um commit por linha, com os prefixos `feat`, `fix`, `test` e `ci`.
+#### Antes de começar · entrar na branch da aula
 
 ```bash
+# git reset --hard: descarta as mudanças feitas nos arquivos
+# e volta tudo para o último commit salvo no Git
+git reset --hard
+# git clean: apaga os arquivos que o Git ainda não conhece (os criados na aula).
+# O -f confirma que é para apagar e o -d inclui as pastas
+git clean -fd
+# git switch: troca para outra branch. Aqui, a branch da Aula 4
+git switch aula-04-padroes
+# Roda a ingestão: lê os CSVs da pasta data/ e grava no banco DuckDB
+python -m src.ingestao
+```
+
+Resultado esperado: `Switched to a new branch 'aula-04-padroes'` (ou `Switched to branch`) e `1000`, `1000` e `3000` linhas carregadas.
+
+#### 4.1 · Padrões e code review
+
+O vídeo 4.1 é só de slides, sem comandos.
+
+#### 4.2 · A máquina arruma o padrão · prática 1 de 2
+
+O caminho deste vídeo: **criar a configuração do pre-commit → rodar em todos os arquivos → ver o que ele arrumou sozinho → salvar com um commit, que agora passa pela conferência.**
+
+**1. Criar uma branch de trabalho.**
+
+```bash
+# git switch -c: cria uma branch nova e já entra nela.
+# padroes/pre-commit: o nome da branch de trabalho
 git switch -c padroes/pre-commit
-git log --oneline
 ```
 
-**2. Trazer os ADRs.** O primeiro registra por que o time escolheu o dbt. O segundo escreve a regra do faturamento, a que ninguém soube explicar na reunião.
+**2. Criar a configuração do pre-commit.** O pre-commit confere o código antes de cada commit. O arquivo diz quais conferências rodar. O comando abre um arquivo novo no editor: cole o código abaixo, já comentado, e salve com **Ctrl+S**.
 
 ```bash
-git checkout origin/aula-04-padroes -- docs/adr/0001-escolha-do-dbt.md docs/adr/0002-regra-do-faturamento.md
-code docs/adr/0001-escolha-do-dbt.md
-code docs/adr/0002-regra-do-faturamento.md
-```
-
-#### 4.2 · Automatizando com pre-commit
-
-**1. Trazer a configuração.** O `.pre-commit-config.yaml` tem os hooks de higiene, o ruff e o sqlfluff. O `.sqlfluff` diz que o SQL é DuckDB e usa o dbt.
-
-```bash
-git checkout origin/aula-04-padroes -- .pre-commit-config.yaml .sqlfluff
+# code: como o arquivo ainda não existe, cria e abre ele no editor.
+# .pre-commit-config.yaml: a lista de conferências do pre-commit
 code .pre-commit-config.yaml
+```
+
+Conteúdo do `.pre-commit-config.yaml`:
+
+```yaml
+# pre-commit: confere e arruma o padrão do código antes de cada commit.
+# Cada repo é uma ferramenta; cada hook é uma verificação.
+repos:
+  # Higiene: espaço sobrando no fim da linha, linha em branco no fim do arquivo,
+  # YAML válido, arquivo grande demais e chave privada esquecida no código
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: detect-private-key
+
+  # ruff: o padrão do Python. O ruff-check procura erros e arruma o que der (--fix);
+  # o ruff-format deixa espaços, aspas e quebras de linha no mesmo estilo
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.3
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # sqlfluff: o padrão do SQL, como as palavras-chave sempre do mesmo jeito
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 4.5.0
+    hooks:
+      - id: sqlfluff-lint
+        additional_dependencies: [dbt-duckdb, sqlfluff-templater-dbt]
+```
+
+**3. Criar a configuração do SQL.** O `.sqlfluff` diz ao conferente de SQL que o projeto usa DuckDB e dbt. Cole o código abaixo e salve com **Ctrl+S**.
+
+```bash
+# code: cria e abre o arquivo no editor.
+# .sqlfluff: a configuração do sqlfluff, o conferente do SQL
 code .sqlfluff
 ```
 
-**2. Ativar e rodar em todos os arquivos.** O `install` liga o pre-commit nos commits. O `run --all-files` roda as verificações agora.
+Conteúdo do `.sqlfluff`:
+
+```ini
+# .sqlfluff: a configuração do sqlfluff, o conferente do SQL
+[sqlfluff]
+# O SQL do projeto é o do DuckDB
+dialect = duckdb
+# Entende o {{ ref(...) }} do dbt antes de conferir
+templater = dbt
+
+[sqlfluff:templater:dbt]
+# Onde ficam o dbt_project.yml e o profiles.yml: na raiz do projeto
+project_dir = .
+profiles_dir = .
+```
+
+**4. Ligar o pre-commit e rodar em todos os arquivos.**
 
 ```bash
+# pre-commit install: liga o pre-commit, que passa a rodar em todo commit
 pre-commit install
+# pre-commit run --all-files: roda as conferências agora, em todos os arquivos
 pre-commit run --all-files
 ```
 
-Resultado esperado: na primeira vez ele instala as ferramentas (alguns minutos), e o `ruff format` mostra `Failed` com `3 files reformatted`.
+Resultado esperado: na primeira vez ele instala as ferramentas (leva alguns minutos). Depois, cada conferência aparece com `Passed` ou `Failed`. O `ruff format` mostra `Failed` e `3 files reformatted`: ele não só reclamou, ele arrumou.
 
-**3. Ver o que ele arrumou.**
+**5. Ver o que ele arrumou.**
 
 ```bash
+# git diff: mostra o que mudou nos arquivos desde o último commit.
+# Linhas com - saíram, linhas com + entraram. Para sair, aperte q
 git diff
 ```
 
-**4. Rodar de novo.**
+Resultado esperado: espaços, linhas em branco e quebras de linha arrumados em `src/ingestao.py`, `src/pipeline.py` e `tests/test_integracao.py`. A lógica não mudou: só o formato.
+
+**6. Salvar com um commit.** Agora, todo commit passa pela conferência antes de ser salvo.
 
 ```bash
-git add .
-pre-commit run --all-files
+# git add -A: marca todos os arquivos novos e alterados para o commit
+git add -A
+# git commit: salva as mudanças. Repare que as conferências rodam sozinhas antes
+git commit -m "style: padrao do codigo com pre-commit"
 ```
 
-Resultado esperado: tudo `Passed`.
+Resultado esperado: a lista de conferências aparece com `Passed` e o commit é salvo.
 
-**5. Trazer o CI que roda o pre-commit.**
+#### 4.3 · O pipeline confere o padrão · prática 2 de 2
+
+O caminho deste vídeo: **acrescentar a conferência do padrão ao pipeline → enviar → verde → um colega pula o pre-commit e envia SQL fora do padrão → o pipeline fica vermelho e nada é publicado → desfazer → verde.**
+
+**1. Acrescentar a conferência ao pipeline.** O pre-commit só roda no computador de quem instalou. O pipeline roda para todo mundo. Abra o `pipeline.yml`, apague tudo (**Ctrl+A** e **Delete**), cole a versão abaixo e salve com **Ctrl+S**. A novidade é o passo **Conferir o padrão do código**, no job `testes`.
 
 ```bash
-git checkout origin/aula-04-padroes -- .github/workflows/ci.yml
+# code: abre o arquivo do pipeline no editor
+code .github/workflows/pipeline.yml
 ```
 
-#### 4.3 · Code review eficaz
+Conteúdo completo do `.github/workflows/pipeline.yml`:
 
-**1. Trazer o template de pull request e o CODEOWNERS.**
+```yaml
+# Pipeline do faturamento: a cada envio de código, confere o padrão, testa,
+# publica no staging e publica na produção. Uma ação só dispara tudo,
+# e nada é publicado sem passar na conferência e nos testes.
+name: Pipeline do faturamento
 
-```bash
-git checkout origin/aula-04-padroes -- .github/pull_request_template.md .github/CODEOWNERS
-code .github/pull_request_template.md
-code .github/CODEOWNERS
+# on: o gatilho, o evento que faz o pipeline começar.
+# push: toda vez que alguém envia commits para o GitHub
+on:
+  push:
+
+# jobs: os conjuntos de tarefas. Três, um depois do outro:
+# testes → staging → producao
+jobs:
+  testes:
+    runs-on: ubuntu-latest           # a máquina: um Linux novo e vazio a cada execução
+    env:
+      DBT_PROFILES_DIR: .            # usa o profiles.yml da raiz do projeto
+      DUCKDB_PATH: ci.duckdb         # um banco só dos testes, criado do zero
+    # steps: os passos, na ordem em que acontecem.
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip                 # guarda os pacotes para a próxima vez ser mais rápida
+      - name: Instalar as dependências (dbt, pytest...)
+        run: pip install -r requirements.txt
+      # Novo na Aula 4: confere o padrão do código, o mesmo do pre-commit.
+      # Código fora do padrão = vermelho, e nada é publicado
+      - name: Conferir o padrão do código (pre-commit)
+        run: pre-commit run --all-files
+      - name: Testar a regra em Python (pytest)
+        run: pytest -v
+      - name: Carregar os dados (a máquina começa vazia)
+        run: python -m src.ingestao
+      - name: Montar as tabelas e rodar os testes do dbt
+        run: dbt build --target ci
+
+  # Job 2: publica no staging, o ensaio da produção.
+  # needs: só começa se o job testes passou. Teste vermelho = staging nem começa.
+  staging:
+    needs: testes
+    runs-on: ubuntu-latest           # outra máquina nova e vazia: por isso prepara tudo de novo
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar as dependências
+        run: pip install -r requirements.txt
+      - name: Publicar no staging
+        run: bash scripts/deploy.sh staging
+
+  # Job 3: publica na produção, o que a diretoria usa.
+  # needs: só começa se o staging passou. Não dá para pular o teste.
+  producao:
+    needs: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v7
+      - name: Instalar o Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar as dependências
+        run: pip install -r requirements.txt
+      - name: Publicar na produção
+        run: bash scripts/deploy.sh production
 ```
 
-**2. Enviar para o GitHub.** Repare que o pre-commit roda sozinho no commit.
+**2. Enviar e ver o verde.**
 
 ```bash
-git add .
-git commit -m "chore: padroes automatizados com pre-commit"
+# git commit: salva a mudança. O -a inclui os arquivos alterados
+git commit -am "ci: pipeline confere o padrao do codigo"
+# git push: envia a branch para o GitHub e dispara o pipeline.
+# O -u liga a branch daqui à do GitHub, para os próximos push
 git push -u origin padroes/pre-commit
 ```
 
-**3. Revisar o pull request.** Abra o pull request: a descrição já vem com o template. Na aba **Files changed**, revise seguindo a ordem: correção, impacto em dados, testes, performance, segurança e legibilidade.
+Resultado esperado: na aba **Actions**, o job **testes** mostra o passo novo, **Conferir o padrão do código (pre-commit)**, verde. Depois, **staging** e **producao** ficam verdes, em cerca de 2 minutos.
 
-**4. Merge e aprovação.** Com o check verde: **Merge pull request**, depois **Actions → Review deployments → Approve and deploy**.
+**3. Um colega envia SQL fora do padrão.** Abra o `fct_pedidos.sql` e troque o `select` (a primeira linha depois dos comentários) por `SELECT`, em maiúsculas, e salve com **Ctrl+S**. O resto do arquivo continua em minúsculas: o padrão ficou misturado.
+
+```bash
+# code: abre o modelo do faturamento no editor
+code models/marts/fct_pedidos.sql
+```
+
+Agora salve sem passar pelo pre-commit, como faria alguém com pressa ou sem o pre-commit instalado:
+
+```bash
+# --no-verify: pula as conferências do pre-commit neste commit
+git commit -am "feat: ajuste rapido no faturamento" --no-verify
+# git push: envia para o GitHub e dispara o pipeline
+git push
+```
+
+Resultado esperado: o job **testes** fica **vermelho** no passo **Conferir o padrão do código**. No log, o `sqlfluff-lint` mostra `Keywords must be consistently upper case`. O **staging** e a **producao** nem começam (*skipped*): código fora do padrão não chega na produção.
+
+**4. Desfazer.**
+
+```bash
+# git revert: cria um commit novo que desfaz o último commit (HEAD).
+# O --no-edit usa a mensagem padrão, sem abrir o editor
+git revert HEAD --no-edit
+# git push: envia a correção, e o pipeline roda de novo
+git push
+```
+
+Resultado esperado: o pipeline fica verde de novo, até a produção.
+
+**5. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
+
+```bash
+# git switch: troca para a branch da Aula 4
+git switch aula-04-padroes
+# git branch -D: apaga a branch de trabalho aqui no Codespace
+git branch -D padroes/pre-commit
+# git push origin --delete: apaga a mesma branch no GitHub
+git push origin --delete padroes/pre-commit
+```
+
+#### Depois de testar · deixar tudo pronto para gravar de novo
+
+- **No GitHub:** confira em **Branches** que a `padroes/pre-commit` foi apagada e, se quiser a aba **Actions** limpa, apague as execuções do ensaio (**…** → **Delete workflow run**).
+- **No Codespace:**
+
+```bash
+# Descarta as mudanças e apaga os arquivos criados no ensaio
+git reset --hard
+git clean -fd
+# Volta para a branch da aula
+git switch aula-04-padroes
+# Apaga a branch de trabalho, se ela ainda existir (se não existir, só avisa)
+git branch -D padroes/pre-commit
+# Desliga o pre-commit, para a gravação começar como o aluno começa
+pre-commit uninstall
+```
 
 Branch desta aula: `aula-04-padroes`.
 
