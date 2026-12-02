@@ -1043,66 +1043,275 @@ Branch desta aula: `aula-04-padroes`.
 
 ### Aula 5 · Mentoria e liderança técnica
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado.
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-05-lideranca` começa com o projeto do fim da Aula 4: o pipeline confere o padrão, testa e publica. São três vídeos: 5.1 só de slides e duas práticas, 5.2 (documentar em par) e 5.3 (o runbook).
 
-O caminho que você seguiu na Aula 1 para achar o erro do faturamento estava só na sua cabeça. Nesta aula, ele vira documentação e um runbook, para que qualquer pessoa do time saiba agir quando um número chegar errado.
+Na reunião, só uma pessoa sabia explicar a regra do faturamento. Se ela sai de férias, o time trava. Nesta aula, o conhecimento sai da cabeça de uma pessoa e vai para o projeto: a documentação dos modelos e o passo a passo do incidente.
 
-O vídeo 5.1 é só de slides, sem comandos.
-
-#### 5.2 · Os quatro formatos de pair
-
-**1. Atualizar a main e criar a branch.**
+#### Antes de começar · entrar na branch da aula
 
 ```bash
-git switch main
-git pull
-git switch -c docs/documentacao
-```
-
-**2. Trazer as descrições dos modelos.** A source, o staging e o mart, cada um com a sua descrição.
-
-```bash
-git checkout origin/aula-05-lideranca -- models/staging/_sources.yml models/staging/_staging.yml models/marts/_marts.yml
-code models/staging/_sources.yml
-code models/staging/_staging.yml
-code models/marts/_marts.yml
-```
-
-**3. Conferir que nada quebrou.**
-
-```bash
+# git reset --hard: descarta as mudanças feitas nos arquivos
+# e volta tudo para o último commit salvo no Git
+git reset --hard
+# git clean: apaga os arquivos que o Git ainda não conhece (os criados na aula).
+# O -f confirma que é para apagar e o -d inclui as pastas
+git clean -fd
+# git switch: troca para outra branch. Aqui, a branch da Aula 5
+git switch aula-05-lideranca
+# pre-commit install: liga o pre-commit, criado na Aula 4
+pre-commit install
+# Roda a ingestão e monta as tabelas, para a documentação ter dados
+python -m src.ingestao
 dbt build
 ```
 
-Resultado esperado: `PASS=12`.
+Resultado esperado: `1000`, `1000` e `3000` linhas carregadas e `PASS=12`.
 
-#### 5.3 · Knowledge sharing
+#### 5.1 · Liderança técnica
 
-**1. Gerar e abrir a documentação.** O primeiro comando gera o site da documentação. O segundo abre o site na porta 8080.
+O vídeo 5.1 é só de slides, sem comandos.
+
+#### 5.2 · Documentar em par · prática 1 de 2
+
+O caminho deste vídeo: **escrever a descrição de cada modelo, em par (uma pessoa dita, a outra digita) → gerar o site da documentação → ver a regra do faturamento escrita e o caminho do dado → enviar.**
+
+**1. Criar uma branch de trabalho.**
 
 ```bash
-dbt docs generate
-dbt docs serve --no-browser
+# git switch -c: cria uma branch nova e já entra nela
+git switch -c docs/conhecimento
 ```
 
-Clique em **Open in Browser** no aviso da porta 8080. Veja a descrição do `fct_pedidos` e o grafo de linhagem (botão azul no canto inferior direito): é o caminho do faturamento, do CSV até o relatório. Para parar, volte ao terminal e aperte **Ctrl+C**.
-
-**2. Trazer o runbook e o README.** O passo 1 do runbook é a investigação da Aula 1: o número, os arquivos, o banco, a regra e os testes.
+**2. Documentar o staging.** Abra o arquivo, apague tudo (**Ctrl+A** e **Delete**), cole a versão abaixo e salve com **Ctrl+S**. A novidade são as linhas `description`.
 
 ```bash
-git checkout origin/aula-05-lideranca -- docs/runbooks/incidente-de-dados.md README.md
+# code: abre o arquivo de testes e documentação do staging
+code models/staging/_staging.yml
+```
+
+Conteúdo completo do `models/staging/_staging.yml`:
+
+```yaml
+# Documentação e testes do staging: o dado da loja, padronizado.
+# description: o texto que aparece no site da documentação (dbt docs)
+version: 2
+
+models:
+  - name: stg_clientes
+    description: Clientes da loja, um por linha, do jeito que vieram do cadastro.
+    columns:
+      - name: id_cliente
+        description: Código único do cliente.
+        data_tests:
+          - unique
+          - not_null
+  - name: stg_pedidos
+    description: Pedidos da loja com os tipos padronizados e o status em minúsculas.
+    columns:
+      - name: id_pedido
+        description: Código único do pedido.
+        data_tests:
+          - unique
+          - not_null
+      - name: status
+        description: Situação do pedido. Só entram aberto, pago, cancelado e estornado.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['aberto', 'pago', 'cancelado', 'estornado']
+      - name: id_cliente
+        description: Cliente que fez o pedido.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_clientes')
+                field: id_cliente
+```
+
+**3. Documentar o faturamento.** Faça o mesmo no `_marts.yml`. Aqui a regra do faturamento fica escrita para qualquer pessoa ler.
+
+```bash
+# code: abre o arquivo de testes e documentação do faturamento
+code models/marts/_marts.yml
+```
+
+Conteúdo completo do `models/marts/_marts.yml`:
+
+```yaml
+# Documentação e testes do faturamento: a tabela que vai para a diretoria.
+# A description escreve a regra do faturamento para qualquer pessoa ler,
+# sem precisar abrir o SQL
+version: 2
+
+models:
+  - name: fct_pedidos
+    description: >
+      Pedidos que entram no faturamento, com o valor total de cada um.
+      Pedidos cancelados e estornados ficam de fora: é a regra que
+      corrigimos depois da reunião.
+    columns:
+      - name: id_pedido
+        description: Código único do pedido.
+      - name: valor_total
+        description: Quantidade vezes preço unitário, arredondado em 2 casas.
+
+unit_tests:
+  - name: valor_total_ignora_cancelados
+    model: fct_pedidos
+    given:
+      - input: ref('stg_pedidos')
+        rows:
+          - {id_pedido: 1, quantidade: 2, preco_unitario: 10.0, status: 'pago'}
+          - {id_pedido: 2, quantidade: 1, preco_unitario: 5.0,  status: 'cancelado'}
+    expect:
+      rows:
+        - {id_pedido: 1, valor_total: 20.0}
+
+  - name: valor_total_ignora_estornados
+    model: fct_pedidos
+    given:
+      - input: ref('stg_pedidos')
+        rows:
+          - {id_pedido: 1, quantidade: 2, preco_unitario: 10.0, status: 'pago'}
+          - {id_pedido: 6, quantidade: 1, preco_unitario: 89.9, status: 'estornado'}
+    expect:
+      rows:
+        - {id_pedido: 1, valor_total: 20.0}
+```
+
+**4. Gerar e abrir a documentação.**
+
+```bash
+# dbt docs generate: lê os modelos e as descriptions e monta o site da documentação
+dbt docs generate
+# dbt docs serve: abre o site. O --port 8080 escolhe a porta
+dbt docs serve --port 8080
+```
+
+Resultado esperado: o Codespace mostra um aviso para abrir a porta 8080 no navegador (ou abra pela aba **Portas**). No site, clique em `fct_pedidos`: aparece a descrição com a regra do faturamento. No canto de baixo, o ícone azul abre o **gráfico de linhagem**: `raw.pedidos → stg_pedidos → fct_pedidos`, o caminho do dado. Para voltar ao terminal, aperte **Ctrl+C**.
+
+**5. Enviar.**
+
+```bash
+# git commit: salva as mudanças. O -a inclui os arquivos alterados.
+# O pre-commit confere o padrão antes de salvar
+git commit -am "docs: descricao dos modelos e da regra do faturamento"
+# git push: envia a branch para o GitHub e dispara o pipeline.
+# O -u liga a branch daqui à do GitHub, para os próximos push
+git push -u origin docs/conhecimento
+```
+
+Resultado esperado: as conferências do pre-commit com `Passed` e, na aba **Actions**, o pipeline verde até a produção.
+
+#### 5.3 · O runbook · prática 2 de 2
+
+O caminho deste vídeo: **escrever o runbook do incidente → seguir o runbook para conferir que ele funciona → enviar.**
+
+**1. Criar o runbook.** O runbook é o passo a passo do plantão: o que fazer quando um número chegar errado. Ele nasce da investigação da Aula 1. O comando cria a pasta e abre um arquivo novo: cole o texto abaixo e salve com **Ctrl+S**.
+
+```bash
+# mkdir -p: cria a pasta docs/runbooks
+mkdir -p docs/runbooks
+# code: cria e abre o arquivo do runbook no editor
 code docs/runbooks/incidente-de-dados.md
 ```
 
-**3. Enviar para o GitHub.**
+Conteúdo do `docs/runbooks/incidente-de-dados.md`:
+
+````markdown
+# Runbook · incidente de dados
+
+O passo a passo para quem estiver de plantão quando um número chegar errado no relatório ou o pipeline ficar vermelho. Foi escrito a partir da investigação do faturamento de outubro.
+
+## 1. Se um número chegou errado no relatório
+
+Siga a ordem da investigação: o número, os arquivos, o banco, a regra e os testes.
+
+1. **Reproduza o número.**
 
 ```bash
-git add .
-git commit -m "docs: documentacao dos modelos e runbook de incidente de dados"
-git push -u origin docs/documentacao
+python -m src.ingestao
+dbt build
+python scripts/faturamento.py
 ```
 
-**4. Merge e aprovação.** Abra o pull request, espere o check verde, faça o merge e aprove a produção em **Actions → Review deployments**.
+2. **Olhe os arquivos.** Abra os CSVs em `data/` e procure o que mudou: um status novo, um valor estranho, uma linha repetida.
+3. **Olhe o banco.** Confira o valor de cada status:
+
+```bash
+python scripts/consultar.py "select status, count(*) as pedidos, round(sum(quantidade * preco_unitario), 2) as valor from main.stg_pedidos group by status order by valor desc"
+```
+
+4. **Olhe a regra.** Leia o modelo que gera o número, `models/marts/fct_pedidos.sql`, e a decisão registrada em `docs/adr/0002-regra-do-faturamento.md`.
+5. **Olhe os testes.** Se nenhum teste falhou, falta um teste. Crie o teste que pega o problema antes de corrigir.
+
+## 2. Se o pipeline ficou vermelho
+
+Abra a aba **Actions**, entre na execução vermelha e veja qual passo falhou:
+
+| Passo que falhou | O que costuma ser | O que fazer |
+| --- | --- | --- |
+| Conferir o padrão do código | Código fora do padrão | Rode `pre-commit run --all-files` e faça o commit do que ele arrumar |
+| Testar a regra em Python | Uma mudança quebrou a regra | Rode `pytest` e leia o teste que falhou |
+| Montar as tabelas e rodar os testes do dbt | Um teste do dado ou da regra falhou | Siga o passo 1, a partir dos arquivos |
+| staging ou producao | O mesmo, no banco do ambiente | Siga o passo 1, a partir dos arquivos |
+
+Teste de dado falha quando **o dado mudou**, mesmo sem ninguém mexer no código.
+
+## 3. Depois de resolver
+
+Escreva o postmortem em `docs/postmortems/`, sem culpados. Toda causa raiz vira pelo menos um teste novo.
+````
+
+**2. Testar o runbook.** Um runbook só vale se funcionar. Rode os comandos dos passos 1 e 3 dele, como faria alguém de plantão.
+
+```bash
+# Passo 1 do runbook: reproduzir o número
+python scripts/faturamento.py
+# Passo 3 do runbook: o valor de cada status
+python scripts/consultar.py "select status, count(*) as pedidos, round(sum(quantidade * preco_unitario), 2) as valor from main.stg_pedidos group by status order by valor desc"
+```
+
+Resultado esperado: `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e a tabela com o valor de cada status, o `estornado` com `18251.0`.
+
+**3. Enviar.** O runbook é um arquivo novo, então precisa do `git add`.
+
+```bash
+# git add: marca o arquivo novo para o commit
+git add docs/runbooks/incidente-de-dados.md
+# git commit: salva. O pre-commit confere também o texto (espaços e linha final)
+git commit -m "docs: runbook do incidente de dados"
+# git push: envia para o GitHub e dispara o pipeline
+git push
+```
+
+Resultado esperado: o pipeline verde de novo. O conhecimento agora está no projeto, e não na cabeça de uma pessoa.
+
+**4. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
+
+```bash
+# git switch: troca para a branch da Aula 5
+git switch aula-05-lideranca
+# git branch -D: apaga a branch de trabalho aqui no Codespace
+git branch -D docs/conhecimento
+# git push origin --delete: apaga a mesma branch no GitHub
+git push origin --delete docs/conhecimento
+```
+
+#### Depois de testar · deixar tudo pronto para gravar de novo
+
+- **No GitHub:** confira em **Branches** que a `docs/conhecimento` foi apagada e, se quiser a aba **Actions** limpa, apague as execuções do ensaio (**…** → **Delete workflow run**).
+- **No Codespace:**
+
+```bash
+# Descarta as mudanças e apaga os arquivos criados no ensaio
+git reset --hard
+git clean -fd
+# Volta para a branch da aula
+git switch aula-05-lideranca
+# Apaga a branch de trabalho, se ela ainda existir (se não existir, só avisa)
+git branch -D docs/conhecimento
+```
 
 Branch desta aula: `aula-05-lideranca`.
 
@@ -1112,96 +1321,327 @@ Branch desta aula: `aula-05-lideranca`.
 
 ### Aula 6 · Medindo a transformação DataOps
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado.
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-06-metricas` começa com o projeto do fim da Aula 5: o pipeline, a documentação dos modelos e o runbook. São três vídeos: 6.1 só de slides e duas práticas, 6.2 (o postmortem da reunião) e 6.3 (medindo o time).
 
-A diretoria quer saber o que aconteceu com o faturamento e se o time melhorou. Nesta aula, o incidente vira um postmortem e as entregas viram métricas.
+O erro da reunião foi resolvido, e o time mudou o jeito de trabalhar. Nesta aula, a história é registrada sem culpados, e a mudança vira número: quantas vezes o time publica, quanto tempo uma mudança leva para chegar à produção e quanto tempo o time leva para se recuperar de um erro.
 
-Antes de começar, no GitHub: **Issues → Labels → New label**, nome `incidente` → **Create label**.
-
-#### 6.1 · Postmortem sem culpados
-
-**1. Abrir a issue do incidente.** No GitHub: **Issues → New issue**, título `Faturamento de outubro divergente na reunião`, label `incidente` → **Submit new issue**. A hora de abertura vira o "detectado" das métricas.
-
-**2. Criar a branch e trazer o postmortem.** Conta a história da reunião, sem culpados: o que aconteceu, a causa raiz e as ações.
+#### Antes de começar · entrar na branch da aula
 
 ```bash
-git switch main
-git pull
-git switch -c incidente/faturamento-divergente
-git checkout origin/aula-06-metricas -- docs/postmortems/2026-11-faturamento-divergente.md
+# git reset --hard: descarta as mudanças feitas nos arquivos
+# e volta tudo para o último commit salvo no Git
+git reset --hard
+# git clean: apaga os arquivos que o Git ainda não conhece (os criados na aula).
+# O -f confirma que é para apagar e o -d inclui as pastas
+git clean -fd
+# git switch: troca para outra branch. Aqui, a branch da Aula 6
+git switch aula-06-metricas
+# pre-commit install: liga o pre-commit, criado na Aula 4
+pre-commit install
+# Roda a ingestão: lê os CSVs da pasta data/ e grava no banco DuckDB
+python -m src.ingestao
+```
+
+Resultado esperado: `1000`, `1000` e `3000` linhas carregadas.
+
+#### 6.1 · Incidentes e métricas
+
+O vídeo 6.1 é só de slides, sem comandos.
+
+#### 6.2 · O postmortem da reunião · prática 1 de 2
+
+O caminho deste vídeo: **escrever o postmortem do faturamento, sem culpados → conferir que cada causa virou um teste → enviar.**
+
+**1. Criar uma branch de trabalho.**
+
+```bash
+# git switch -c: cria uma branch nova e já entra nela
+git switch -c metricas/postmortem
+```
+
+**2. Escrever o postmortem.** O postmortem conta o que aconteceu, a causa raiz e as ações, sem apontar culpados. O comando cria a pasta e abre um arquivo novo: cole o texto abaixo e salve com **Ctrl+S**.
+
+```bash
+# mkdir -p: cria a pasta docs/postmortems
+mkdir -p docs/postmortems
+# code: cria e abre o arquivo do postmortem no editor
 code docs/postmortems/2026-11-faturamento-divergente.md
 ```
 
-Repare na lista de ações: cada causa virou um teste, uma automação ou um documento, e quase tudo já foi feito nas aulas anteriores.
+Conteúdo do `docs/postmortems/2026-11-faturamento-divergente.md`:
 
-**3. Enviar para o GitHub.**
+````markdown
+# Postmortem · faturamento de outubro divergente na reunião
+
+Formato sem culpados: o foco é o sistema que permitiu o erro, e não a pessoa.
+
+## O que aconteceu
+
+Na reunião de resultados, o relatório mostrou R$ 333.739,80 de faturamento em outubro. O financeiro tinha fechado R$ 315.488,80. O pipeline rodou sem erro, e ninguém soube explicar a diferença na hora.
+
+## Linha do tempo
+
+- Na reunião: a diferença de R$ 18.251,00 apareceu no relatório da diretoria.
+- Investigação: os arquivos e o banco estavam inteiros. 135 pedidos com o status "estornado", que começou a chegar em 20/10, estavam somados no faturamento.
+- Negócio: confirmou que estorno é válido e não entra no faturamento.
+- Correção: a regra passou a tirar os estornados, com testes, e o número voltou a bater com o financeiro.
+
+## Causa raiz
+
+A origem passou a enviar pedidos com um status novo, "estornado". A regra do faturamento só tirava os cancelados, e não havia nenhum teste para avisar. A regra existia só no código, na cabeça de uma pessoa.
+
+## O que funcionou
+
+A investigação seguiu uma ordem (o número, os arquivos, o banco, a regra e os testes) e achou a causa sem mexer em nada antes de entender o erro.
+
+## Ações
+
+- [x] Tirar "estornado" do faturamento, no dbt e no Python (Aula 2)
+- [x] Teste no dbt `valor_total_ignora_estornados` e no pytest `test_remove_pedidos_estornados` (Aula 2)
+- [x] `accepted_values` no staging barra qualquer status desconhecido (Aula 2)
+- [x] Pipeline testa a cada push e só publica se passar (Aula 3)
+- [x] Padrão do código conferido pela máquina (Aula 4)
+- [x] Regra do faturamento documentada e runbook do incidente (Aula 5)
+- [ ] Combinar com o time da origem um aviso antes de qualquer status novo
+````
+
+**3. Conferir que a causa virou teste.** Toda causa raiz vira pelo menos um teste. O teste do estorno, criado na Aula 2, continua no projeto.
 
 ```bash
-git add .
-git commit -m "docs: postmortem do faturamento divergente"
-git push -u origin incidente/faturamento-divergente
+# dbt build: monta as tabelas e roda todos os testes, inclusive o do estorno
+dbt build
 ```
 
-**4. Publicar e fechar a issue.** Pull request, check verde, merge, aprovação da produção e, por fim, feche a issue do incidente.
+Resultado esperado: `valor_total_ignora_estornados` com `PASS` e, no fim, `PASS=12`. A causa raiz da reunião está coberta por teste.
 
-#### 6.2 · Métricas DORA
-
-**1. Criar a branch e trazer o script.**
+**4. Enviar.**
 
 ```bash
-git switch main
-git pull
-git switch -c metricas/dora
-git checkout origin/aula-06-metricas -- scripts/metricas_dora.py
+# git add: marca o arquivo novo para o commit
+git add docs/postmortems/2026-11-faturamento-divergente.md
+# git commit: salva. O pre-commit confere o texto antes de salvar
+git commit -m "docs: postmortem do faturamento divergente"
+# git push: envia a branch para o GitHub e dispara o pipeline.
+# O -u liga a branch daqui à do GitHub, para os próximos push
+git push -u origin metricas/postmortem
+```
+
+Resultado esperado: o pipeline verde até a produção.
+
+#### 6.3 · Medindo o time · prática 2 de 2
+
+O caminho deste vídeo: **criar o script das métricas → simular um incidente (vermelho) e a recuperação (verde) → medir: deploys por semana, lead time e tempo de recuperação.**
+
+**1. Criar o script das métricas.** O script lê as execuções do pipeline no GitHub e calcula as métricas. Cole o código abaixo e salve com **Ctrl+S**.
+
+```bash
+# code: cria e abre o script no editor
 code scripts/metricas_dora.py
 ```
 
-**2. Apontar para o seu repositório.** Na linha do `REPO`, coloque o nome do seu repositório, no formato `usuario/repositorio`.
+Conteúdo do `scripts/metricas_dora.py`:
 
-**3. Rodar o script.** Busca os dados na API do GitHub e calcula os deploys por semana e o lead time.
+```python
+"""Métricas DORA do projeto, calculadas a partir das execuções do pipeline no GitHub.
+
+Deployment frequency: quantas vezes o pipeline publicou na produção, por semana.
+Lead time: quanto tempo leva do commit até a mudança estar na produção.
+MTTR: quanto tempo o time leva para sair de um pipeline vermelho e voltar ao verde.
+"""
+
+import os
+import re
+import subprocess
+from collections import Counter
+from datetime import date, datetime
+from statistics import median
+
+import requests
+
+
+def descobrir_repositorio() -> str:
+    """Descobre o repositório sozinho: usuario/repositorio, igual ao endereço no GitHub."""
+    # No Codespace, o GitHub já preenche esta variável
+    if os.getenv("GITHUB_REPOSITORY"):
+        return os.environ["GITHUB_REPOSITORY"]
+    # Fora dele, lê o endereço do origin no Git
+    origem = subprocess.run(
+        ["git", "config", "--get", "remote.origin.url"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    return re.search(r"github\.com[:/](.+?)(\.git)?$", origem).group(1)
+
+
+REPO = descobrir_repositorio()
+# O arquivo do pipeline criado na Aula 3
+WORKFLOW = "pipeline.yml"
+
+
+def buscar_execucoes() -> list[dict]:
+    """Busca na API do GitHub as últimas 100 execuções do pipeline já terminadas."""
+    url = f"https://api.github.com/repos/{REPO}/actions/workflows/{WORKFLOW}/runs"
+    resposta = requests.get(
+        url,
+        headers={"Accept": "application/vnd.github+json"},
+        params={"per_page": 100},
+        timeout=30,
+    )
+    resposta.raise_for_status()
+    execucoes = [
+        e for e in resposta.json()["workflow_runs"] if e["status"] == "completed"
+    ]
+    # Da mais antiga para a mais nova, como uma linha do tempo
+    return sorted(execucoes, key=lambda e: e["created_at"])
+
+
+def minutos_entre(inicio: str, fim: str) -> float:
+    """Diferença em minutos entre duas datas no formato da API (2026-12-02T17:19:51Z)."""
+    i = datetime.fromisoformat(inicio)
+    f = datetime.fromisoformat(fim)
+    return (f - i).total_seconds() / 60
+
+
+def deploys_por_semana(execucoes: list[dict]) -> dict[str, int]:
+    """Deployment frequency: execuções verdes (que chegaram à produção), por semana."""
+    por_semana = Counter()
+    for e in execucoes:
+        if e["conclusion"] == "success":
+            ano, semana, _ = date.fromisoformat(e["created_at"][:10]).isocalendar()
+            por_semana[f"{ano}, semana {semana:02d}"] += 1
+    return dict(sorted(por_semana.items()))
+
+
+def lead_time_minutos(execucoes: list[dict]) -> float | None:
+    """Lead time: mediana do tempo entre o commit e o fim do pipeline verde."""
+    tempos = [
+        minutos_entre(e["head_commit"]["timestamp"], e["updated_at"])
+        for e in execucoes
+        if e["conclusion"] == "success"
+    ]
+    return median(tempos) if tempos else None
+
+
+def recuperacao_minutos(execucoes: list[dict]) -> tuple[float | None, int]:
+    """MTTR: mediana do tempo entre o primeiro vermelho e o próximo verde."""
+    tempos = []
+    vermelho_desde = None
+    for e in execucoes:
+        if e["conclusion"] == "failure" and vermelho_desde is None:
+            vermelho_desde = e["updated_at"]  # o momento em que o time ficou sabendo
+        elif e["conclusion"] == "success" and vermelho_desde is not None:
+            tempos.append(minutos_entre(vermelho_desde, e["updated_at"]))
+            vermelho_desde = None
+    return (median(tempos) if tempos else None), len(tempos)
+
+
+def formatar(minutos: float | None) -> str:
+    """Mostra os minutos de um jeito fácil de ler."""
+    if minutos is None:
+        return "sem dados ainda"
+    if minutos < 60:
+        return f"{minutos:.0f} min"
+    return f"{minutos / 60:.1f} h"
+
+
+def main() -> None:
+    execucoes = buscar_execucoes()
+    verdes = sum(e["conclusion"] == "success" for e in execucoes)
+    vermelhas = sum(e["conclusion"] == "failure" for e in execucoes)
+    mttr, incidentes = recuperacao_minutos(execucoes)
+
+    print(f"Repositório: {REPO}")
+    print(
+        f"Execuções do pipeline: {len(execucoes)} ({verdes} verdes, {vermelhas} vermelhas)"
+    )
+    print()
+    print("Deployment frequency (deploys na produção por semana):")
+    for semana, total in deploys_por_semana(execucoes).items():
+        print(f"  {semana}: {total}")
+    print(
+        f"Lead time (mediana, do commit à produção): {formatar(lead_time_minutos(execucoes))}"
+    )
+    print(
+        f"MTTR (mediana, do vermelho ao verde): {formatar(mttr)} em {incidentes} incidente(s)"
+    )
+
+
+if __name__ == "__main__":
+    main()
+```
+
+**2. Enviar o script.**
 
 ```bash
+# git add: marca o arquivo novo para o commit
+git add scripts/metricas_dora.py
+# git commit: salva. O pre-commit confere o padrão do Python
+git commit -m "feat: script das metricas DORA"
+# git push: envia para o GitHub e dispara o pipeline
+git push
+```
+
+Resultado esperado: o pipeline verde.
+
+**3. Simular um incidente.** A regra antiga do faturamento volta, como na Aula 3. O pipeline fica vermelho: o incidente começou.
+
+```bash
+# Copia a regra antiga da Aula 1, salva e envia
+git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
+git commit -am "test: incidente simulado, regra antiga de volta"
+git push
+```
+
+Resultado esperado: na aba **Actions**, o pipeline **vermelho**. Espere ele terminar antes do próximo passo.
+
+**4. Recuperar.** Desfaz a mudança: o pipeline volta ao verde. O tempo entre o vermelho e o verde é o tempo de recuperação.
+
+```bash
+# git revert: cria um commit que desfaz o último. O --no-edit usa a mensagem padrão
+git revert HEAD --no-edit
+# git push: envia a correção
+git push
+```
+
+Resultado esperado: o pipeline **verde** de novo, até a produção. Espere ele terminar.
+
+**5. Medir.**
+
+```bash
+# Roda o script: busca as execuções do pipeline no GitHub e calcula as métricas
 python scripts/metricas_dora.py
 ```
 
-Com poucas semanas de histórico o número é pequeno. O que importa é acompanhar a tendência.
+Resultado esperado: o número de execuções (verdes e vermelhas), os deploys por semana, o lead time (alguns minutos, do commit à produção) e o MTTR, o tempo entre o vermelho e o verde. Os números dependem do que você rodou no seu repositório.
 
-#### 6.3 · Tempo de recuperação (MTTR)
-
-**1. Ver a função do MTTR.** No mesmo `scripts/metricas_dora.py`, veja a função `recuperacao_horas`. Depois, no GitHub, abra a issue do faturamento divergente e compare com o tempo de recuperação que o script mostrou no terminal.
-
-**2. Fechar a história.** Roda o pipeline inteiro de novo e mostra o faturamento do relatório.
+**6. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
 
 ```bash
-python -m src.ingestao
-dbt build
-python scripts/faturamento.py
+# git switch: troca para a branch da Aula 6
+git switch aula-06-metricas
+# git branch -D: apaga a branch de trabalho aqui no Codespace
+git branch -D metricas/postmortem
+# git push origin --delete: apaga a mesma branch no GitHub
+git push origin --delete metricas/postmortem
 ```
 
-Resultado esperado: `PASS=12` e `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos`. O número do relatório bate com o do financeiro.
+#### Depois de testar · deixar tudo pronto para gravar de novo
 
-**3. Trazer o README final.**
+- **No GitHub:** confira em **Branches** que a `metricas/postmortem` foi apagada. As execuções da aba **Actions** alimentam as métricas: se quiser números da aula, não apague as execuções gravadas.
+- **No Codespace:**
 
 ```bash
-git checkout origin/aula-06-metricas -- README.md
+# Descarta as mudanças e apaga os arquivos criados no ensaio
+git reset --hard
+git clean -fd
+# Volta para a branch da aula
+git switch aula-06-metricas
+# Apaga a branch de trabalho, se ela ainda existir (se não existir, só avisa)
+git branch -D metricas/postmortem
 ```
-
-**4. Enviar para o GitHub.**
-
-```bash
-git add .
-git commit -m "feat: metricas DORA"
-git push -u origin metricas/dora
-```
-
-**5. Publicar.** Pull request, check verde, merge e aprovação da produção.
-
-#### 6.4 · A régua, antes e depois
-
-Só slides, sem comandos.
 
 Branch desta aula: `aula-06-metricas`.
-
 
 ## Como abrir o ambiente
 
