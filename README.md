@@ -1205,9 +1205,18 @@ Resultado esperado: as conferências do pre-commit com `Passed` e, na aba **Acti
 
 #### 5.3 · Organizando o knowledge sharing do time · prática 2 de 2
 
-O caminho deste vídeo: **escrever o runbook do incidente → seguir o runbook para conferir que ele funciona → enviar.**
+O caminho deste vídeo: **ler o ADR da regra do faturamento (o porquê) → escrever o runbook do incidente (o que fazer quando der errado) → seguir o runbook para conferir que ele funciona → enviar.**
 
-**1. Criar o runbook.** O runbook é o passo a passo do plantão: o que fazer quando um número chegar errado. Ele nasce da investigação da Aula 1. O comando cria a pasta e abre um arquivo novo: cole o texto abaixo e salve com **Ctrl+S**.
+**1. Ler o ADR da regra do faturamento.** O ADR registra uma decisão do time e o porquê dela. O ADR 0002 já está no projeto desde a Aula 4 e escreve a regra que ninguém soube explicar na reunião.
+
+```bash
+# code: abre o ADR da regra do faturamento no editor (só para ler)
+code docs/adr/0002-regra-do-faturamento.md
+```
+
+Repare nas três partes: **Contexto** (qual era o problema), **Decisão** (o que entra e o que fica de fora do faturamento) e **Consequências**. O ADR responde *por que* decidimos assim. O runbook, que você cria agora, responde *o que fazer* quando algo der errado.
+
+**2. Criar o runbook.** O runbook é o passo a passo do plantão: o que fazer quando um número chegar errado. Ele nasce da investigação da Aula 1. O comando cria a pasta e abre um arquivo novo: cole o texto abaixo e salve com **Ctrl+S**.
 
 ```bash
 # mkdir -p: cria a pasta docs/runbooks
@@ -1263,7 +1272,7 @@ Teste de dado falha quando **o dado mudou**, mesmo sem ninguém mexer no código
 Escreva o postmortem em `docs/postmortems/`, sem culpados. Toda causa raiz vira pelo menos um teste novo.
 ````
 
-**2. Testar o runbook.** Um runbook só vale se funcionar. Rode os comandos dos passos 1 e 3 dele, como faria alguém de plantão.
+**3. Testar o runbook.** Um runbook só vale se funcionar. Rode os comandos dos passos 1 e 3 dele, como faria alguém de plantão.
 
 ```bash
 # Passo 1 do runbook: reproduzir o número
@@ -1274,7 +1283,7 @@ python scripts/consultar.py "select status, count(*) as pedidos, round(sum(quant
 
 Resultado esperado: `Faturamento de outubro: R$ 315.488,80 em 2411 pedidos` e a tabela com o valor de cada status, o `estornado` com `18251.0`.
 
-**3. Enviar.** O runbook é um arquivo novo, então precisa do `git add`.
+**4. Enviar.** O runbook é um arquivo novo, então precisa do `git add`.
 
 ```bash
 # git add: marca o arquivo novo para o commit
@@ -1287,7 +1296,7 @@ git push
 
 Resultado esperado: o pipeline verde de novo. O conhecimento agora está no projeto, e não na cabeça de uma pessoa.
 
-**4. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
+**5. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
 
 ```bash
 # git switch: troca para a branch da Aula 5
