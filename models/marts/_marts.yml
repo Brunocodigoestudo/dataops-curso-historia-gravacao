@@ -1,4 +1,19 @@
+# Documentação e testes do faturamento: a tabela que vai para a diretoria.
+# A description escreve a regra do faturamento para qualquer pessoa ler,
+# sem precisar abrir o SQL
 version: 2
+
+models:
+  - name: fct_pedidos
+    description: >
+      Pedidos que entram no faturamento, com o valor total de cada um.
+      Pedidos cancelados e estornados ficam de fora: é a regra que
+      corrigimos depois da reunião.
+    columns:
+      - name: id_pedido
+        description: Código único do pedido.
+      - name: valor_total
+        description: Quantidade vezes preço unitário, arredondado em 2 casas.
 
 unit_tests:
   - name: valor_total_ignora_cancelados

@@ -1,24 +1,32 @@
+# Documentação e testes do staging: o dado da loja, padronizado.
+# description: o texto que aparece no site da documentação (dbt docs)
 version: 2
 
 models:
   - name: stg_clientes
+    description: Clientes da loja, um por linha, do jeito que vieram do cadastro.
     columns:
       - name: id_cliente
+        description: Código único do cliente.
         data_tests:
           - unique
           - not_null
   - name: stg_pedidos
+    description: Pedidos da loja com os tipos padronizados e o status em minúsculas.
     columns:
       - name: id_pedido
+        description: Código único do pedido.
         data_tests:
           - unique
           - not_null
       - name: status
+        description: Situação do pedido. Só entram aberto, pago, cancelado e estornado.
         data_tests:
           - accepted_values:
               arguments:
                 values: ['aberto', 'pago', 'cancelado', 'estornado']
       - name: id_cliente
+        description: Cliente que fez o pedido.
         data_tests:
           - relationships:
               arguments:
