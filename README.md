@@ -1330,9 +1330,9 @@ Branch desta aula: `aula-05-lideranca`.
 
 ### Aula 6 · Medindo a transformação DataOps
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-06-metricas` começa com o projeto do fim da Aula 5: o pipeline, a documentação dos modelos e o runbook. São três vídeos: 6.1 só de slides e duas práticas, 6.2 (o postmortem da reunião) e 6.3 (medindo o time).
+Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-06-metricas` começa com o projeto do fim da Aula 5 e já traz prontos o postmortem do faturamento e o script das métricas. São três vídeos: 6.1 só de slides e duas demonstrações, 6.2 (antes e depois no código) e 6.3 (quanto tempo o time leva para se recuperar).
 
-O erro da reunião foi resolvido, e o time mudou o jeito de trabalhar. Nesta aula, a história é registrada sem culpados, e a mudança vira número: quantas vezes o time publica, quanto tempo uma mudança leva para chegar à produção e quanto tempo o time leva para se recuperar de um erro.
+Nesta aula você não escreve código: abre o que o time construiu e compara com o começo do curso. Na Aula 1, o faturamento chegou errado na reunião e ninguém soube explicar. Agora, cada passo do caminho está no projeto, e a mudança vira número: quantas vezes o time publica, quanto tempo uma mudança leva para chegar à produção e quanto tempo o time leva para se recuperar de um erro.
 
 #### Antes de começar · entrar na branch da aula
 
@@ -1345,8 +1345,6 @@ git reset --hard
 git clean -fd
 # git switch: troca para outra branch. Aqui, a branch da Aula 6
 git switch aula-06-metricas
-# pre-commit install: liga o pre-commit, criado na Aula 4
-pre-commit install
 # Roda a ingestão: lê os CSVs da pasta data/ e grava no banco DuckDB
 python -m src.ingestao
 ```
@@ -1357,297 +1355,100 @@ Resultado esperado: `1000`, `1000` e `3000` linhas carregadas.
 
 O vídeo 6.1 é só de slides, sem comandos.
 
-#### 6.2 · O postmortem da reunião · prática 1 de 2
+#### 6.2 · Antes e depois no código · demonstração 1 de 2
 
-O caminho deste vídeo: **escrever o postmortem do faturamento, sem culpados → conferir que cada causa virou um teste → enviar.**
+O caminho deste vídeo: **ver tudo o que mudou desde a Aula 1 → a regra corrigida → os testes → o pipeline → o padrão → a documentação → o postmortem, que liga a causa raiz ao teste.** Nada é criado: você só abre os arquivos.
 
-**1. Criar uma branch de trabalho.**
+**1. Ver tudo o que mudou desde a Aula 1.**
 
 ```bash
-# git switch -c: cria uma branch nova e já entra nela
-git switch -c metricas/postmortem
+# git diff --stat: lista os arquivos que mudaram entre a Aula 1 e agora,
+# com quantas linhas entraram (+) e saíram (-) em cada um.
+# ':!README.md' deixa o README de fora, porque ele muda em toda aula
+git diff --stat origin/aula-01-inicio -- . ':!README.md'
 ```
 
-**2. Escrever o postmortem.** O postmortem conta o que aconteceu, a causa raiz e as ações, sem apontar culpados. O comando cria a pasta e abre um arquivo novo: cole o texto abaixo e salve com **Ctrl+S**.
+Resultado esperado: perto de 20 arquivos novos ou alterados. Na Aula 1 não havia testes, pipeline, padrão nem documentação: o projeto era só o código que funcionava.
+
+**2. A regra do faturamento: a única linha que causou o erro.**
 
 ```bash
-# mkdir -p: cria a pasta docs/postmortems
-mkdir -p docs/postmortems
-# code: cria e abre o arquivo do postmortem no editor
+# git diff: mostra a diferença de um arquivo entre a Aula 1 e agora.
+# A linha com - é a regra antiga; a linha com + é a regra corrigida
+git diff origin/aula-01-inicio -- models/marts/fct_pedidos.sql
+```
+
+Resultado esperado: a linha antiga tirava só os cancelados, e a nova tira também os estornados. Para sair da tela, aperte **q**.
+
+**3. Os testes (Aula 2) e o pipeline (Aula 3).**
+
+```bash
+# _marts.yml: os testes unitários da regra, inclusive o do estorno
+code models/marts/_marts.yml
+# pipeline.yml: a cada push, testa, publica no staging e na produção
+code .github/workflows/pipeline.yml
+```
+
+No GitHub, abra a aba **Actions**: cada linha é uma execução do pipeline, verde ou vermelha. É esse histórico que o 6.3 vai medir.
+
+**4. O padrão (Aula 4) e a documentação (Aula 5).**
+
+```bash
+# .pre-commit-config.yaml: o padrão do código, conferido pela máquina
+code .pre-commit-config.yaml
+# O ADR: por que a regra do faturamento é assim
+code docs/adr/0002-regra-do-faturamento.md
+# O runbook: o que fazer quando o número não bater de novo
+code docs/runbooks/incidente-de-dados.md
+```
+
+**5. O postmortem: a história do incidente, sem culpados.** Ele já está pronto no projeto. Leia a causa raiz e as ações: cada ação foi feita numa aula, da 2 à 5.
+
+```bash
+# code: abre o postmortem do faturamento no editor
 code docs/postmortems/2026-11-faturamento-divergente.md
 ```
 
-Conteúdo do `docs/postmortems/2026-11-faturamento-divergente.md`:
-
-````markdown
-# Postmortem · faturamento de outubro divergente na reunião
-
-Formato sem culpados: o foco é o sistema que permitiu o erro, e não a pessoa.
-
-## O que aconteceu
-
-Na reunião de resultados, o relatório mostrou R$ 333.739,80 de faturamento em outubro. O financeiro tinha fechado R$ 315.488,80. O pipeline rodou sem erro, e ninguém soube explicar a diferença na hora.
-
-## Linha do tempo
-
-- Na reunião: a diferença de R$ 18.251,00 apareceu no relatório da diretoria.
-- Investigação: os arquivos e o banco estavam inteiros. 135 pedidos com o status "estornado", que começou a chegar em 20/10, estavam somados no faturamento.
-- Negócio: confirmou que estorno é válido e não entra no faturamento.
-- Correção: a regra passou a tirar os estornados, com testes, e o número voltou a bater com o financeiro.
-
-## Causa raiz
-
-A origem passou a enviar pedidos com um status novo, "estornado". A regra do faturamento só tirava os cancelados, e não havia nenhum teste para avisar. A regra existia só no código, na cabeça de uma pessoa.
-
-## O que funcionou
-
-A investigação seguiu uma ordem (o número, os arquivos, o banco, a regra e os testes) e achou a causa sem mexer em nada antes de entender o erro.
-
-## Ações
-
-- [x] Tirar "estornado" do faturamento, no dbt e no Python (Aula 2)
-- [x] Teste no dbt `valor_total_ignora_estornados` e no pytest `test_remove_pedidos_estornados` (Aula 2)
-- [x] `accepted_values` no staging barra qualquer status desconhecido (Aula 2)
-- [x] Pipeline testa a cada push e só publica se passar (Aula 3)
-- [x] Padrão do código conferido pela máquina (Aula 4)
-- [x] Regra do faturamento documentada e runbook do incidente (Aula 5)
-- [ ] Combinar com o time da origem um aviso antes de qualquer status novo
-````
-
-**3. Conferir que a causa virou teste.** Toda causa raiz vira pelo menos um teste. O teste do estorno, criado na Aula 2, continua no projeto.
+**6. Conferir que a causa raiz virou teste.**
 
 ```bash
 # dbt build: monta as tabelas e roda todos os testes, inclusive o do estorno
 dbt build
 ```
 
-Resultado esperado: `valor_total_ignora_estornados` com `PASS` e, no fim, `PASS=12`. A causa raiz da reunião está coberta por teste.
+Resultado esperado: `valor_total_ignora_estornados` com `PASS` e, no fim, `PASS=12`. O erro da reunião não passa de novo sem ser barrado.
 
-**4. Enviar.**
+#### 6.3 · Quanto tempo o time leva para se recuperar · demonstração 2 de 2
 
-```bash
-# git add: marca o arquivo novo para o commit
-git add docs/postmortems/2026-11-faturamento-divergente.md
-# git commit: salva. O pre-commit confere o texto antes de salvar
-git commit -m "docs: postmortem do faturamento divergente"
-# git push: envia a branch para o GitHub e dispara o pipeline.
-# O -u liga a branch daqui à do GitHub, para os próximos push
-git push -u origin metricas/postmortem
-```
+O caminho deste vídeo: **ler o script das métricas → rodar uma vez → ler os números: deploys por semana, lead time e MTTR → comparar com a Aula 1 na régua de maturidade.** O script já está pronto no projeto.
 
-Resultado esperado: o pipeline verde até a produção.
-
-#### 6.3 · Medindo o time · prática 2 de 2
-
-O caminho deste vídeo: **criar o script das métricas → simular um incidente (vermelho) e a recuperação (verde) → medir: deploys por semana, lead time e tempo de recuperação.**
-
-**1. Criar o script das métricas.** O script lê as execuções do pipeline no GitHub e calcula as métricas. Cole o código abaixo e salve com **Ctrl+S**.
+**1. Ler o script das métricas.** Ele lê as execuções do pipeline no GitHub, as mesmas da aba **Actions**, e calcula as três métricas. Veja as funções `deploys_por_semana`, `lead_time_minutos` e `recuperacao_minutos`.
 
 ```bash
-# code: cria e abre o script no editor
+# code: abre o script das métricas no editor
 code scripts/metricas_dora.py
 ```
 
-Conteúdo do `scripts/metricas_dora.py`:
-
-```python
-"""Métricas DORA do projeto, calculadas a partir das execuções do pipeline no GitHub.
-
-Deployment frequency: quantas vezes o pipeline publicou na produção, por semana.
-Lead time: quanto tempo leva do commit até a mudança estar na produção.
-MTTR: quanto tempo o time leva para sair de um pipeline vermelho e voltar ao verde.
-"""
-
-import os
-import re
-import subprocess
-from collections import Counter
-from datetime import date, datetime
-from statistics import median
-
-import requests
-
-
-def descobrir_repositorio() -> str:
-    """Descobre o repositório sozinho: usuario/repositorio, igual ao endereço no GitHub."""
-    # No Codespace, o GitHub já preenche esta variável
-    if os.getenv("GITHUB_REPOSITORY"):
-        return os.environ["GITHUB_REPOSITORY"]
-    # Fora dele, lê o endereço do origin no Git
-    origem = subprocess.run(
-        ["git", "config", "--get", "remote.origin.url"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    return re.search(r"github\.com[:/](.+?)(\.git)?$", origem).group(1)
-
-
-REPO = descobrir_repositorio()
-# O arquivo do pipeline criado na Aula 3
-WORKFLOW = "pipeline.yml"
-
-
-def buscar_execucoes() -> list[dict]:
-    """Busca na API do GitHub as últimas 100 execuções do pipeline já terminadas."""
-    url = f"https://api.github.com/repos/{REPO}/actions/workflows/{WORKFLOW}/runs"
-    resposta = requests.get(
-        url,
-        headers={"Accept": "application/vnd.github+json"},
-        params={"per_page": 100},
-        timeout=30,
-    )
-    resposta.raise_for_status()
-    execucoes = [
-        e for e in resposta.json()["workflow_runs"] if e["status"] == "completed"
-    ]
-    # Da mais antiga para a mais nova, como uma linha do tempo
-    return sorted(execucoes, key=lambda e: e["created_at"])
-
-
-def minutos_entre(inicio: str, fim: str) -> float:
-    """Diferença em minutos entre duas datas no formato da API (2026-12-02T17:19:51Z)."""
-    i = datetime.fromisoformat(inicio)
-    f = datetime.fromisoformat(fim)
-    return (f - i).total_seconds() / 60
-
-
-def deploys_por_semana(execucoes: list[dict]) -> dict[str, int]:
-    """Deployment frequency: execuções verdes (que chegaram à produção), por semana."""
-    por_semana = Counter()
-    for e in execucoes:
-        if e["conclusion"] == "success":
-            ano, semana, _ = date.fromisoformat(e["created_at"][:10]).isocalendar()
-            por_semana[f"{ano}, semana {semana:02d}"] += 1
-    return dict(sorted(por_semana.items()))
-
-
-def lead_time_minutos(execucoes: list[dict]) -> float | None:
-    """Lead time: mediana do tempo entre o commit e o fim do pipeline verde."""
-    tempos = [
-        minutos_entre(e["head_commit"]["timestamp"], e["updated_at"])
-        for e in execucoes
-        if e["conclusion"] == "success"
-    ]
-    return median(tempos) if tempos else None
-
-
-def recuperacao_minutos(execucoes: list[dict]) -> tuple[float | None, int]:
-    """MTTR: mediana do tempo entre o primeiro vermelho e o próximo verde."""
-    tempos = []
-    vermelho_desde = None
-    for e in execucoes:
-        if e["conclusion"] == "failure" and vermelho_desde is None:
-            vermelho_desde = e["updated_at"]  # o momento em que o time ficou sabendo
-        elif e["conclusion"] == "success" and vermelho_desde is not None:
-            tempos.append(minutos_entre(vermelho_desde, e["updated_at"]))
-            vermelho_desde = None
-    return (median(tempos) if tempos else None), len(tempos)
-
-
-def formatar(minutos: float | None) -> str:
-    """Mostra os minutos de um jeito fácil de ler."""
-    if minutos is None:
-        return "sem dados ainda"
-    if minutos < 60:
-        return f"{minutos:.0f} min"
-    return f"{minutos / 60:.1f} h"
-
-
-def main() -> None:
-    execucoes = buscar_execucoes()
-    verdes = sum(e["conclusion"] == "success" for e in execucoes)
-    vermelhas = sum(e["conclusion"] == "failure" for e in execucoes)
-    mttr, incidentes = recuperacao_minutos(execucoes)
-
-    print(f"Repositório: {REPO}")
-    print(
-        f"Execuções do pipeline: {len(execucoes)} ({verdes} verdes, {vermelhas} vermelhas)"
-    )
-    print()
-    print("Deployment frequency (deploys na produção por semana):")
-    for semana, total in deploys_por_semana(execucoes).items():
-        print(f"  {semana}: {total}")
-    print(
-        f"Lead time (mediana, do commit à produção): {formatar(lead_time_minutos(execucoes))}"
-    )
-    print(
-        f"MTTR (mediana, do vermelho ao verde): {formatar(mttr)} em {incidentes} incidente(s)"
-    )
-
-
-if __name__ == "__main__":
-    main()
-```
-
-**2. Enviar o script.**
-
-```bash
-# git add: marca o arquivo novo para o commit
-git add scripts/metricas_dora.py
-# git commit: salva. O pre-commit confere o padrão do Python
-git commit -m "feat: script das metricas DORA"
-# git push: envia para o GitHub e dispara o pipeline
-git push
-```
-
-Resultado esperado: o pipeline verde.
-
-**3. Simular um incidente.** A regra antiga do faturamento volta, como na Aula 3. O pipeline fica vermelho: o incidente começou.
-
-```bash
-# Copia a regra antiga da Aula 1, salva e envia
-git checkout origin/aula-01-inicio -- models/marts/fct_pedidos.sql
-git commit -am "test: incidente simulado, regra antiga de volta"
-git push
-```
-
-Resultado esperado: na aba **Actions**, o pipeline **vermelho**. Espere ele terminar antes do próximo passo.
-
-**4. Recuperar.** Desfaz a mudança: o pipeline volta ao verde. O tempo entre o vermelho e o verde é o tempo de recuperação.
-
-```bash
-# git revert: cria um commit que desfaz o último. O --no-edit usa a mensagem padrão
-git revert HEAD --no-edit
-# git push: envia a correção
-git push
-```
-
-Resultado esperado: o pipeline **verde** de novo, até a produção. Espere ele terminar.
-
-**5. Medir.**
+**2. Medir o time.**
 
 ```bash
 # Roda o script: busca as execuções do pipeline no GitHub e calcula as métricas
 python scripts/metricas_dora.py
 ```
 
-Resultado esperado: o número de execuções (verdes e vermelhas), os deploys por semana, o lead time (alguns minutos, do commit à produção) e o MTTR, o tempo entre o vermelho e o verde. Os números dependem do que você rodou no seu repositório.
+Resultado esperado: o número de execuções (verdes e vermelhas), os deploys por semana, o lead time (alguns minutos, do commit à produção) e o MTTR, o tempo entre um vermelho e o verde seguinte. O vermelho é o que você provocou de propósito na Aula 3, quando a regra antiga voltou e os testes pararam a esteira. Os números dependem do que você rodou no seu repositório.
 
-**6. Limpar.** Volta para a branch da aula e apaga a branch de trabalho, aqui e no GitHub.
-
-```bash
-# git switch: troca para a branch da Aula 6
-git switch aula-06-metricas
-# git branch -D: apaga a branch de trabalho aqui no Codespace
-git branch -D metricas/postmortem
-# git push origin --delete: apaga a mesma branch no GitHub
-git push origin --delete metricas/postmortem
-```
+**3. Comparar com a Aula 1.** Na Aula 1, o erro só apareceu na reunião, e ninguém sabia quanto tempo o time levava para consertar. Agora o próprio pipeline avisa, e o tempo de recuperação é um número que o time acompanha.
 
 #### Depois de testar · deixar tudo pronto para gravar de novo
 
-- **No GitHub:** confira em **Branches** que a `metricas/postmortem` foi apagada. As execuções da aba **Actions** alimentam as métricas: se quiser números da aula, não apague as execuções gravadas.
-- **No Codespace:**
+- **No GitHub:** as execuções da aba **Actions** alimentam as métricas. Não apague as execuções, principalmente as vermelhas: sem elas, o MTTR aparece como `sem dados ainda`.
+- **No Codespace:** a aula não cria nada, mas, se algum arquivo foi alterado sem querer:
 
 ```bash
-# Descarta as mudanças e apaga os arquivos criados no ensaio
+# Descarta as mudanças e volta tudo para o último commit
 git reset --hard
 git clean -fd
-# Volta para a branch da aula
-git switch aula-06-metricas
-# Apaga a branch de trabalho, se ela ainda existir (se não existir, só avisa)
-git branch -D metricas/postmortem
 ```
 
 Branch desta aula: `aula-06-metricas`.
@@ -1694,7 +1495,7 @@ Cada branch guarda o estado do projeto **ao final** da aula. Para acompanhar uma
 | `aula-03-ci-cd` | CI em todo pull request barrando a regra antiga e deploy em staging e production com aprovação |
 | `aula-04-padroes` | pre-commit, template de pull request, CODEOWNERS e ADRs, incluindo a regra do faturamento |
 | `aula-05-lideranca` | Documentação dos modelos e runbook de incidente de dados |
-| `aula-06-metricas` | Postmortem do faturamento divergente e métricas DORA |
+| `aula-06-metricas` | Postmortem e métricas DORA prontos; a aula mostra o antes e depois e mede o time, sem codar |
 
 ## Estrutura
 
