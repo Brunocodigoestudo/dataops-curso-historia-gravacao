@@ -10,9 +10,11 @@ Na reunião de resultados, o relatório mostrou um faturamento de outubro difere
 
 ## Comandos da Aula 6 · Medindo a transformação DataOps
 
-Roteiro da aula: copie um bloco de cada vez (botão de copiar no canto do bloco), cole no terminal do Codespace e confira o resultado. A branch `aula-06-metricas` começa com o projeto do fim da Aula 5 e já traz prontos o postmortem do faturamento e o script das métricas. São três vídeos: 6.1 só de slides e duas demonstrações, 6.2 (antes e depois no código) e 6.3 (quanto tempo o time leva para se recuperar).
+A Aula 6 é a hora de unir as peças, da Aula 1 à Aula 5. Os três vídeos são **só de slides**, sem Codespace: 6.1 (incidentes e métricas), 6.2 (as peças do quebra-cabeça) e 6.3 (medindo a maturidade). A branch `aula-06-metricas` traz o projeto do fim da Aula 5, com o postmortem do faturamento e o script das métricas prontos.
 
-Nesta aula você não escreve código: abre o que o time construiu e compara com o começo do curso. Na Aula 1, o faturamento chegou errado na reunião e ninguém soube explicar. Agora, cada passo do caminho está no projeto, e a mudança vira número: quantas vezes o time publica, quanto tempo uma mudança leva para chegar à produção e quanto tempo o time leva para se recuperar de um erro.
+Na Aula 1, o faturamento chegou errado na reunião: sem teste, com a regra só na cabeça de uma pessoa e com deploy feito à mão. Agora, cada peça está no projeto: testes com pytest e dbt (Aula 2), um push que testa e publica (Aula 3), padrão conferido pela máquina (Aula 4) e o conhecimento documentado e do time (Aula 5). E a mudança vira número: quanto tempo o time leva para se recuperar de uma falha.
+
+**Para explorar por conta própria (opcional):** os comandos abaixo mostram, no Codespace, o antes e depois que os slides contam. Copie um bloco de cada vez, cole no terminal e confira o resultado.
 
 ### Antes de começar · entrar na branch da aula
 
@@ -33,9 +35,9 @@ Resultado esperado: `1000`, `1000` e `3000` linhas carregadas.
 
 ### 6.1 · Incidentes e métricas
 
-O vídeo 6.1 é só de slides, sem comandos.
+O vídeo 6.1 é só de slides.
 
-### 6.2 · Antes e depois no código · demonstração 1 de 2
+### 6.2 · As peças do quebra-cabeça · para explorar: antes e depois no código
 
 O caminho deste vídeo: **ver tudo o que mudou desde a Aula 1 → a regra corrigida → os testes → o pipeline → o padrão → a documentação → o postmortem, que liga a causa raiz ao teste.** Nada é criado: você só abre os arquivos.
 
@@ -98,7 +100,7 @@ dbt build
 
 Resultado esperado: `valor_total_ignora_estornados` com `PASS` e, no fim, `PASS=12`. O erro da reunião não passa de novo sem ser barrado.
 
-### 6.3 · Quanto tempo o time leva para se recuperar · demonstração 2 de 2
+### 6.3 · Medindo a maturidade · para explorar: as métricas do seu repositório
 
 O caminho deste vídeo: **ler o script das métricas → rodar uma vez → ler os números: deploys por semana, lead time e MTTR → comparar com a Aula 1 na régua de maturidade.** O script já está pronto no projeto.
 
@@ -167,7 +169,7 @@ Cada branch guarda o projeto **como ele está no começo** da aula: o que é cri
 | `aula-03-ci-cd` | Testes da Aula 2 prontos; na aula você cria o pipeline (testes a cada push) e o `deploy.sh` (staging e produção) |
 | `aula-04-padroes` | Pipeline da Aula 3 pronto; na aula você cria o pre-commit e o pipeline passa a conferir o padrão do código |
 | `aula-05-lideranca` | Pipeline da Aula 4 pronto; na aula você documenta os modelos e cria o runbook do incidente |
-| `aula-06-metricas` | Projeto do fim da Aula 5, com o postmortem e o script das métricas prontos; na aula você compara com a Aula 1 e mede o time (DORA e MTTR), sem escrever código |
+| `aula-06-metricas` | Projeto do fim da Aula 5, com o postmortem e o script das métricas prontos; aula só de slides que une as peças e mede a maturidade (DORA e MTTR) |
 
 ## Estrutura
 
